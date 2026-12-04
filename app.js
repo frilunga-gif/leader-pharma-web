@@ -1337,7 +1337,7 @@ function receiptText(s){const client=db.clients.find(c=>c.id===s.clientId)?.name
 async function printReceiptZ91(s){const text=receiptText(s);try{const printer=window.Capacitor?.Plugins?.Z91Printer;if(!printer)throw new Error('Pilote natif non disponible');const result=await printer.printReceipt({text});if(result?.printed===false)throw new Error('Statut imprimante : '+result.status);audit('Impression',s.invoice);toast('Reçu imprimé sur le POS Z91')}catch(error){console.error(error);toast(error?.message||'Impression impossible');setTimeout(()=>window.print(),300)}}
 function showReceipt(s){const text=receiptText(s);$('#content').innerHTML=`<div class="card"><div class="section-title"><h3>Facture ${esc(s.invoice)}</h3><div><button class="secondary" id="printReceipt">Imprimer sur Z91</button> <button class="btn" id="newSale">Nouvelle vente</button></div></div><div class="receipt">${esc(text)}</div></div>`;$('#printReceipt').onclick=()=>printReceiptZ91(s);$('#newSale').onclick=()=>{page='sales';render()};save();toast('Vente enregistrée')}
 function stock(){setHeader('Stock, lots & péremptions','Gestion détaillée par agence');$('#content').innerHTML=`<div class="card"><div class="section-title"><h3>Produits</h3><button class="btn" id="addProduct">+ Produit</button></div><div class="toolbar"><input id="stockSearch" placeholder="Rechercher..."></div><div id="stockTable"></div></div><div id="stockForm"></div>`;$('#stockSearch').oninput=e=>drawStock(e.target.value);$('#addProduct').onclick=()=>productForm();drawStock('')}
-function drawStock(q){const arr=productsHere().filter(p=>p.name.toLowerCase().includes(q.toLowerCase()));$('#stockTable').innerHTML=`<table><thead><tr><th>Produit</th><th>Lot</th><th>Prix</th><th>Stock</th><th>Min</th><th>Péremption</th><th></th></tr></thead><tbody>${arr.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.lot||'—')}</td><td>${money(p.price)}</td><td><span class="badge ${p.stock<=p.min?'danger':''}">${p.stock}</span></td><td>${p.min}</td><td>${p.expiry||'—'}</td><td><button class="secondary" data-edit="${p.id}">Modifier</button></td></tr>`).join('')}</tbody></table>`;document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>productForm(+b.dataset.edit))}
+function drawStock(q){const arr=productsHere().filter(p=>p.name.toLowerCase().includes(q.toLowerCase()));$('#stockTable').innerHTML=`<table><thead><tr><th>Produit</th><th>Lot</th><th>Prix</th><th>Stock</th><th>Min</th><th>Péremption</th><th></th></tr></thead><tbody>${arr.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.lot||'—')}</td><td>${money(p.price)}</td><td><span class="badge ${Number(p.stock)<=0?'danger':''}">${p.stock}</span></td><td>${p.min}</td><td>${p.expiry||'—'}</td><td><button class="secondary" data-edit="${p.id}">Modifier</button></td></tr>`).join('')}</tbody></table>`;document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>productForm(+b.dataset.edit))}
 function productForm(id){const p=db.products.find(x=>x.id===id)||{name:'',price:'',cost:'',stock:'',min:'',expiry:'',lot:'',agency:currentAgency};$('#stockForm').innerHTML=`<div class="card" style="margin-top:16px"><h3>${id?'Modifier':'Nouveau'} produit</h3><div class="form-grid"><div class="field"><label>Nom</label><input id="pname" value="${esc(p.name)}"></div><div class="field"><label>Lot</label><input id="plot" value="${esc(p.lot||'')}"></div><div class="field"><label>Prix vente</label><input id="pprice" type="number" value="${p.price}"></div><div class="field"><label>Coût achat</label><input id="pcost" type="number" value="${p.cost}"></div><div class="field"><label>Stock</label><input id="pstock" type="number" value="${p.stock}"></div><div class="field"><label>Stock minimum</label><input id="pmin" type="number" value="${p.min}"></div><div class="field"><label>Péremption</label><input id="pexp" type="date" value="${p.expiry||''}"></div></div><div class="actions"><button class="btn" id="saveProduct">Enregistrer</button></div></div>`;$('#saveProduct').onclick=()=>{const obj={id:id||uid(),name:$('#pname').value.trim(),lot:$('#plot').value.trim(),price:+$('#pprice').value,cost:+$('#pcost').value,stock:+$('#pstock').value,min:+$('#pmin').value,expiry:$('#pexp').value,agency:currentAgency};if(!obj.name)return toast('Nom requis');if(id)Object.assign(db.products.find(x=>x.id===id),obj);else db.products.push(obj);audit('Stock',`${id?'Modification':'Ajout'} ${obj.name}`);stock();toast('Produit enregistré')}}
 function suppliers(){setHeader('Fournisseurs','Répertoire et suivi fournisseur');$('#content').innerHTML=`<div class="grid two-col"><div class="card"><h3>Fournisseurs</h3><table><thead><tr><th>Nom</th><th>Téléphone</th><th>Adresse</th></tr></thead><tbody>${db.suppliers.map(s=>`<tr><td>${esc(s.name)}</td><td>${esc(s.phone||'—')}</td><td>${esc(s.address||'—')}</td></tr>`).join('')||'<tr><td colspan="3" class="muted">Aucun fournisseur</td></tr>'}</tbody></table></div><div class="card"><h3>Nouveau fournisseur</h3><div class="field"><label>Nom</label><input id="sname"></div><div class="field"><label>Téléphone</label><input id="sphone"></div><div class="field"><label>Adresse</label><input id="saddr"></div><button class="btn" id="saveSupplier" style="margin-top:12px">Ajouter</button></div></div>`;$('#saveSupplier').onclick=()=>{const name=$('#sname').value.trim();if(!name)return;db.suppliers.push({id:uid(),name,phone:$('#sphone').value,address:$('#saddr').value});audit('Fournisseur','Ajout '+name);suppliers()}}
 function purchases(){setHeader('Achats & approvisionnements','Entrées de stock et dettes fournisseurs');const rows=db.purchases.filter(x=>x.agency===currentAgency);$('#content').innerHTML=`<div class="grid two-col"><div class="card"><h3>Historique achats</h3><table><thead><tr><th>Réf.</th><th>Date</th><th>Fournisseur</th><th>Produit</th><th>Qté</th><th>Total</th></tr></thead><tbody>${rows.slice().reverse().map(x=>`<tr><td>${x.ref}</td><td>${x.date}</td><td>${esc(db.suppliers.find(s=>s.id===x.supplierId)?.name||'—')}</td><td>${esc(db.products.find(p=>p.id===x.productId)?.name||x.productName)}</td><td>${x.qty}</td><td>${money(x.total)}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">Aucun achat</td></tr>'}</tbody></table></div><div class="card"><h3>Nouvel achat</h3><div class="field"><label>Fournisseur</label><select id="buySupplier"><option value="">—</option>${db.suppliers.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div><div class="field"><label>Produit</label><select id="buyProduct">${productsHere().map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></div><div class="field"><label>Quantité</label><input id="buyQty" type="number" value="1"></div><div class="field"><label>Coût unitaire</label><input id="buyCost" type="number"></div><div class="field"><label>Paiement</label><select id="buyPay"><option>Payé</option><option>À crédit</option></select></div><button class="btn" id="savePurchase" style="margin-top:12px">Enregistrer réception</button></div></div>`;$('#buyProduct').onchange=()=>{$('#buyCost').value=db.products.find(p=>p.id==+$('#buyProduct').value)?.cost||0};$('#buyProduct').onchange();$('#savePurchase').onclick=()=>{const p=db.products.find(x=>x.id==+$('#buyProduct').value),qty=+$('#buyQty').value,cost=+$('#buyCost').value;if(!p||qty<=0)return toast('Données achat invalides');const ref='ACH-'+String(db.purchaseSeq++).padStart(5,'0'),total=qty*cost,supplierId=+$('#buySupplier').value||null,pay=$('#buyPay').value;p.stock+=qty;p.cost=cost;db.purchases.push({id:uid(),ref,date:today(),agency:currentAgency,supplierId,productId:p.id,productName:p.name,qty,cost,total,payment:pay});if(pay==='Payé')db.treasury.push({id:uid(),date:today(),agency:currentAgency,type:'Sortie',category:'Achat',desc:ref,amount:total});else db.debts.push({id:uid(),date:today(),agency:currentAgency,supplierId,ref,amount:total,balance:total,status:'Ouvert'});audit('Achat',ref+' • '+money(total));purchases();toast('Achat et stock mis à jour')}}
@@ -137523,7 +137523,7 @@ console.log(MARK);
   console.log(MARK);
 })();
 /* ============================================================
-   LEADER PHARMA F29.6.0.103 MASTER PRO FINAL
+   LEADER PHARMA F29.6.0.106 MASTER PRO FINAL
    ------------------------------------------------------------
    SURCOUCHE PROFESSIONNELLE ADDITIVE UNIQUEMENT :
    - Centre de contrôle DG MASTER PRO
@@ -137538,9 +137538,9 @@ console.log(MARK);
 (function(){
   'use strict';
 
-  const MASTER_VERSION = 'F29.6.0.103 MASTER PRO';
+  const MASTER_VERSION = 'F29.6.0.106 MASTER PRO';
   const MASTER_MARKER =
-    'LEADER PHARMA F29.6.0.103 MASTER PRO FINAL CIBLE ACTIF';
+    'LEADER PHARMA F29.6.0.106 MASTER PRO FINAL CIBLE ACTIF';
 
   window.LP_MASTER_PRO_VERSION = MASTER_VERSION;
 
@@ -138648,7 +138648,7 @@ console.log(MARK);
 })();
 (function(){
 'use strict';
-const OFFICIAL_VERSION = 'F29.6.0.103 MASTER PRO';
+const OFFICIAL_VERSION = 'F29.6.0.106 MASTER PRO';
 const MARKER='LEADER PHARMA F29.6.0.1 MASTER PRO FINITION UNIQUE CIBLE ACTIF';
 let dailyBusy=false,dailyCheckedDay='';
 
@@ -138817,14 +138817,14 @@ console.log(MARKER);
    ------------------------------------------------------------
    CORRECTIF VISUEL UNIQUE :
    - remplace uniquement les anciens libellés visibles
-     "V1.5.10" / "1.5.10" par "F29.6.0.103 MASTER PRO"
+     "V1.5.10" / "1.5.10" par "F29.6.0.106 MASTER PRO"
    - aucun changement de moteur, données ou logique métier
    ============================================================ */
 
 (function(){
   'use strict';
 
-  const OFFICIAL_VERSION = 'F29.6.0.103 MASTER PRO';
+  const OFFICIAL_VERSION = 'F29.6.0.106 MASTER PRO';
 
   const MARKER =
     'LEADER PHARMA F29.6.0.2 LIBELLE VERSION OFFICIELLE CIBLE ACTIF';
@@ -138988,7 +138988,7 @@ console.log(MARKER);
    CORRECTIF VISUEL UNIQUE :
    - intercepte tout ancien libellé V1.5.10 / 1.5.10
      ajouté tardivement dans l'interface
-   - affiche partout F29.6.0.103 MASTER PRO
+   - affiche partout F29.6.0.106 MASTER PRO
    - aucune modification du moteur de mise à jour
    - aucune modification des données ou modules métier
    ============================================================ */
@@ -138997,7 +138997,7 @@ console.log(MARKER);
   'use strict';
 
   const OFFICIAL =
-    'F29.6.0.103 MASTER PRO';
+    'F29.6.0.106 MASTER PRO';
 
   const MARKER =
     'LEADER PHARMA F29.6.0.3 VERSION VISUELLE ABSOLUE CIBLE ACTIF';
@@ -139334,9 +139334,9 @@ console.log(MARKER);
   const MASTER_ENDPOINT =
     'https://dinainghufmsykambkyv.supabase.co/functions/v1/leader-pharma-master-update';
 
-  const MASTER_CURRENT_NUMERIC = '29.6.0.103';
+  const MASTER_CURRENT_NUMERIC = '29.6.0.106';
 
-  const MASTER_DISPLAY = 'F29.6.0.103 MASTER PRO';
+  const MASTER_DISPLAY = 'F29.6.0.106 MASTER PRO';
 
   const MARKER =
     'LEADER PHARMA F29.6.0.4 CANAL MISE A JOUR FINAL CIBLE ACTIF';
@@ -139607,9 +139607,9 @@ console.log(MARKER);
   const ENDPOINT =
     'https://dinainghufmsykambkyv.supabase.co/functions/v1/leader-pharma-master-update';
 
-  const CURRENT_NUMERIC = '29.6.0.103';
+  const CURRENT_NUMERIC = '29.6.0.106';
 
-  const DISPLAY = 'F29.6.0.103 MASTER PRO';
+  const DISPLAY = 'F29.6.0.106 MASTER PRO';
 
   const MARKER =
     'LEADER PHARMA F29.6.0.5 BOUTON UPDATE UNIQUE FINAL CIBLE ACTIF';
@@ -140828,7 +140828,7 @@ console.log(MARKER);
         release[0] &&
         release[0].current_version
           ? release[0].current_version
-          : 'F29.6.0.103 MASTER PRO'
+          : 'F29.6.0.106 MASTER PRO'
       );
 
       try{
@@ -141406,7 +141406,7 @@ busy = false;
         release[0] &&
         release[0].current_version
           ? release[0].current_version
-          : 'F29.6.0.103 MASTER PRO'
+          : 'F29.6.0.106 MASTER PRO'
       );
 
       feedback(
@@ -142585,10 +142585,10 @@ busy = false;
     'LP-MASTER-PRO-2026';
 
   const LP_CENTRAL_TECH_VERSION =
-    '29.6.0.103';
+    '29.6.0.106';
 
   const LP_CENTRAL_DISPLAY =
-    'F29.6.0.103 MASTER PRO';
+    'F29.6.0.106 MASTER PRO';
 
   const LP_CENTRAL_CHECK_EVERY =
     6 * 60 * 60 * 1000;
@@ -142743,7 +142743,7 @@ busy = false;
       'Nouvelle version'
     ).trim();
 
-    if(display === 'F29.6.0.103 MASTER PRO' && tech){
+    if(display === 'F29.6.0.106 MASTER PRO' && tech){
       return 'F' + tech + ' MASTER PRO';
     }
 
@@ -143083,7 +143083,7 @@ busy = false;
     'LEADER PHARMA F29.6.0.15 UPDATE UTILISATEURS PARAMETRES ACTIF';
 
   const LP_USER_UPDATE_VERSION =
-    'F29.6.0.103 MASTER PRO';
+    'F29.6.0.106 MASTER PRO';
 
   let lpUserUpdateMountTimer = null;
   let lpUserUpdateBusy = false;
@@ -147217,12 +147217,12 @@ function suppliersPage53(){
 /* LEADER PHARMA VERSION APK / SERVEUR ALIGNEE V11 */
 (function(){
   'use strict';
-  window.LP_INSTALLED_TECHNICAL_VERSION='29.6.0.103';
-  window.LP_INSTALLED_DISPLAY_VERSION='F29.6.0.103 MASTER PRO';
+  window.LP_INSTALLED_TECHNICAL_VERSION='29.6.0.106';
+  window.LP_INSTALLED_DISPLAY_VERSION='F29.6.0.106 MASTER PRO';
   try{
-    if(typeof db!=='undefined'&&db){db.version='F29.6.0.103 MASTER PRO';if(typeof save==='function')save();}
+    if(typeof db!=='undefined'&&db){db.version='F29.6.0.106 MASTER PRO';if(typeof save==='function')save();}
   }catch(e){}
-  console.log('LEADER PHARMA VERSION APK SERVEUR ALIGNEE 29.6.0.103 V11 ACTIF');
+  console.log('LEADER PHARMA VERSION APK SERVEUR ALIGNEE 29.6.0.106 V11 ACTIF');
 })();
 
 
@@ -147231,7 +147231,7 @@ function suppliersPage53(){
   'use strict';
   if(window.__LP_VERSION_UNIQUE_V12__)return;
   window.__LP_VERSION_UNIQUE_V12__=true;
-  const DISPLAY='F29.6.0.103 MASTER PRO';
+  const DISPLAY='F29.6.0.106 MASTER PRO';
 
   function corrigerTexte(root){
     try{
@@ -147255,7 +147255,7 @@ function suppliersPage53(){
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',schedule,{once:true});
   else schedule();
   new MutationObserver(schedule).observe(document.documentElement,{subtree:true,childList:true,characterData:true});
-  window.LP_INSTALLED_TECHNICAL_VERSION='29.6.0.103';
+  window.LP_INSTALLED_TECHNICAL_VERSION='29.6.0.106';
   window.LP_INSTALLED_DISPLAY_VERSION=DISPLAY;
   try{if(typeof db!=='undefined'&&db){db.version=DISPLAY;if(typeof save==='function')save();}}catch(e){}
   console.log('LEADER PHARMA MASTER PRO AFFICHAGE UNIQUE PARTOUT V12 ACTIF');
@@ -148121,7 +148121,7 @@ window.lpV36Fix1MountStock=function(){
  if(!onStock())return;
  compact();
  const search=document.getElementById('stockSearch');
- if(search){search.setAttribute('inputmode','search');search.setAttribute('autocorrect','off');search.setAttribute('autocapitalize','none');search.setAttribute('spellcheck','false');search.setAttribute('enterkeyhint','done');search.removeAttribute('autofocus');}
+ if(search){search.setAttribute('type','search');search.setAttribute('autocomplete','off');search.setAttribute('enterkeyhint','search');search.setAttribute('inputmode','search');search.setAttribute('autocorrect','off');search.setAttribute('autocapitalize','none');search.setAttribute('spellcheck','false');search.setAttribute('enterkeyhint','done');search.removeAttribute('autofocus');}
  if(search&&!document.getElementById('lpV36CloseKeyboard')){
   const button=document.createElement('button');button.type='button';button.id='lpV36CloseKeyboard';button.className='secondary';button.textContent='Fermer le clavier';button.onclick=closeKeyboard;
   search.parentElement.appendChild(button);
@@ -148602,7 +148602,7 @@ async function download(p,rows){
  const saver=window.Capacitor?.Plugins?.LeaderFile;
  const isNative=typeof window.Capacitor?.isNativePlatform==='function'?window.Capacitor.isNativePlatform():!!saver;
  if(isNative){
-  if(!saver||typeof saver.saveCsv!=='function')throw new Error('Enregistrement CSV natif indisponible. Installez la mise à jour complète F29.6.0.103.');
+  if(!saver||typeof saver.saveCsv!=='function')throw new Error('Enregistrement CSV natif indisponible. Installez la mise à jour complète F29.6.0.106.');
   const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(new Error('Conversion CSV impossible.'));reader.readAsDataURL(blob);});
   await saver.saveCsv({filename,base64});
   return 'CSV enregistré dans Téléchargements/LeaderPharma/'+filename;
@@ -149567,7 +149567,7 @@ function install(){
    const key=text(p.id);seen.add(key);let e=entries.get(key);
    if(!e){
     const row=document.createElement('tr'),cells=Array.from({length:7},()=>document.createElement('td'));for(const c of cells)row.append(c);
-    const name=document.createElement('span');cells[0].append(name);
+    const name=document.createElement('span');name.style.setProperty('color','#000000','important');cells[0].append(name);
     const badge=document.createElement('span');cells[3].append(badge);
     const button=document.createElement('button');button.type='button';button.className='secondary';button.dataset.edit=key;button.textContent='Modifier';cells[6].append(button);
     e={row,cells,name,badge,button,product:p,searchName:''};button.onclick=()=>productForm(e.product.id);entries.set(key,e);body.insertBefore(row,empty);
@@ -149576,12 +149576,12 @@ function install(){
    const values95=[p.name,p.lot,p.price,p.stock,p.min,p.expiry,p.wholesalePrice,p.retailPrice,p.cost];
    if(!e.values95||values95.some((v,i)=>v!==e.values95[i])){
     if(!e.values95||p.name!==e.values95[0])e.searchName=normalize95(p.name);
-    setText(e.name,p.name);setText(e.cells[1],p.lot||'—');
+    setText(e.name,p.name);e.name.style.setProperty('color','#000000','important');e.name.style.setProperty('font-weight','700','important');setText(e.cells[1],p.lot||'—');
     if(!e.values95||p.price!==e.values95[2]||p.retailPrice!==e.values95[7])e.retail95=money(p.retailPrice??p.price);
     if(!e.values95||p.wholesalePrice!==e.values95[6]||p.cost!==e.values95[8])e.wholesale95=money(p.wholesalePrice??p.cost??0);
     setText(e.cells[2],e.retail95+' / '+e.wholesale95);
     setText(e.badge,p.stock);setText(e.cells[4],p.min);setText(e.cells[5],p.expiry||'—');
-    const cls='badge'+(p.stock<=p.min?' danger':'');if(e.badge.className!==cls)e.badge.className=cls;
+    const cls='badge'+(Number(p.stock)<=0?' danger':'');if(e.badge.className!==cls)e.badge.className=cls;
     e.values95=values95;
    }
    const hidden=!matches95(e.searchName,query);if(e.row.hidden!==hidden)e.row.hidden=hidden;if(!hidden)visible++;
@@ -149604,8 +149604,9 @@ function install(){
   const who=typeof currentUser==='undefined'?null:currentUser,ticket=typeof window.lp95CaptureView==='function'?window.lp95CaptureView():null;
   filterFrame=requestAnimationFrame(()=>{filterFrame=0;if(who===(typeof currentUser==='undefined'?null:currentUser)&&(ticket==null||typeof window.lp95ViewIsCurrent!=='function'||window.lp95ViewIsCurrent(ticket)))filter95(input);});
  }
- function input(e){if(e.target?.id!=='stockSearch')return;e.stopImmediatePropagation();schedule95(e.target);}
- window.addEventListener('input',input,true);
+ function input(e){if(e.target?.id!=='stockSearch'||composing95)return;e.stopImmediatePropagation();filter95(e.target);}
+ function keyup(e){if(e.target?.id==='stockSearch'&&!composing95)filter95(e.target);}
+ window.addEventListener('input',input,true);window.addEventListener('keyup',keyup,true);
  window.addEventListener('compositionstart',e=>{if(e.target?.id==='stockSearch'){composing95=true;if(filterFrame)cancelAnimationFrame(filterFrame);filterFrame=0;}},true);
  window.addEventListener('compositionend',e=>{if(e.target?.id==='stockSearch'){composing95=false;schedule95(e.target);}},true);
  window.lpStockRenderV86={render,filter:filter95};
@@ -150256,7 +150257,7 @@ window.lp95OwnedModules={open};
  document.head.appendChild(style);
 })();
 
-/* LP_V95_FIX5_RELEASE_IDENTITY_ALIGNED: 29.6.0.103 */
+/* LP_V95_FIX5_RELEASE_IDENTITY_ALIGNED: 29.6.0.106 */
 
 /* LP_V95_FIX7_USER_DATA_RESCUE: explicit candidate submission, never restores business records. */
 (function(){
@@ -150368,7 +150369,7 @@ function render(rows,entries,body,host){
   if(ps.length<2)continue;keep.add(k);
   const es=ps.map(p=>entries.get(text(p.id))).filter(Boolean);if(!es.length)continue;
   const matched=es.some(e=>!e.row.hidden);let g=headers.get(k);
-  if(!g){const row=document.createElement('tr');row.dataset.lpProductGroup=k;const cells=Array.from({length:7},()=>document.createElement('td'));cells.forEach(c=>row.append(c));const b=document.createElement('button');b.type='button';b.className='secondary';b.style.cssText='white-space:normal;display:block;margin-top:6px;min-height:44px';b.onclick=()=>{expanded.has(k)?expanded.delete(k):expanded.add(k);if(typeof drawStock==='function')drawStock(document.getElementById('stockSearch')?.value||'');};const title=document.createElement('strong');cells[0].append(title,b);g={row,cells,b,title};headers.set(k,g);}
+  if(!g){const row=document.createElement('tr');row.dataset.lpProductGroup=k;const cells=Array.from({length:7},()=>document.createElement('td'));cells.forEach(c=>row.append(c));const b=document.createElement('button');b.type='button';b.className='secondary';b.style.cssText='white-space:normal;display:block;margin-top:6px;min-height:44px';b.onclick=()=>{expanded.has(k)?expanded.delete(k):expanded.add(k);if(typeof drawStock==='function')drawStock(document.getElementById('stockSearch')?.value||'');};const title=document.createElement('strong');title.style.setProperty('color','#000000','important');cells[0].append(title,b);g={row,cells,b,title};headers.set(k,g);}
   body.insertBefore(g.row,es[0].row);g.row.hidden=!matched;
   const sum=ps.reduce((v,p)=>v+Number(p.stock||0),0),retail=[...new Set(ps.map(p=>Number(p.retailPrice??p.price??0)))],wholesale=[...new Set(ps.map(p=>Number(p.wholesalePrice??p.cost??0)))];
   const values=[ps[0].name,ps.length+' lots',retail.length===1?fmt(retail[0]):'Détail selon lot',sum,'—','Voir les lots'];

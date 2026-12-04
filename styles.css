@@ -45,3 +45,15 @@ font-size:12px;line-height:1.5;color:#44524c;background:#f8fbf9}
   visibility:visible!important;
   opacity:1!important;
 }
+
+/* V95 FIX8 — noms produits en noir */
+#stockTable tbody td:first-child,
+#stockTable tbody td:first-child span{color:#000000!important;}
+
+/* V95 FIX10: strong black stock names and immediate keyboard filtering */
+#stockTable tbody td:first-child,
+#stockTable tbody td:first-child *,
+#stockTable tbody tr[data-lp-product-group] td:first-child,
+#stockTable tbody tr[data-lp-product-group] td:first-child *{color:#000000!important;}
+#stockTable tbody td:first-child span{font-weight:700!important;}
+#stockSearch{color:#000000!important;font-size:16px!important;touch-action:manipulation!important;-webkit-user-select:text!important;user-select:text!important;}
