@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "build": 2026400142,
+  "version": "29.6.0.142",
+  "base": "Android MASTER - app.js identique",
+  "source_apk_sha256": "4b0531b4643abac2185326379d806518e40fc0508178d16030e844a9fe3741ad",
+  "platform_adapter_revision": "LP_WEB_WINDOWS_PURCHASES_ADAPTER_FIX6",
+  "files": {
+    "index.html": "2e1005916fabfb37312f2e66e22b89513ce2133104acd420e16ce761a58d923a",
+    "app.js": "cb8d5ae7d9f2e30964fa651d8664314d1e65dfeffb42f7994c0867e02125b581",
+    "dg-security.js": "0e83b7043fd35d6445a4b874741a8b3b17b14e27f2ed67fec78ebf893faf30e7",
+    "platform-update.js": "bbeeb794cd493bbe887c6eb259fc76234ccc9bb09c3dd4ed11dd3e04e039713c",
+    "styles.css": "260958002e18b20ce7292df046ad476d6c67b26b1cf79c6f4b06e1ac69cde214",
+    "assets/leader-pharma-logo.png": "13704aa0bf0400d80e2f058a6ddcbca9723db38991cfd5447e61b8e5eb74a466"
+  },
+  "source_version_code": 2026301060
+}

@@ -1,3 +1,46 @@
+/* LP_V108_FIX4_STOCK_NAVIGATION_START */
+(function(){
+ 'use strict';
+ let intent=null,serial=0;
+ const get=id=>document.getElementById(id);
+ const onStock=()=>typeof page!=='undefined'&&page==='stock';
+ window.addEventListener('click',function(e){
+  const b=e.target?.closest?.('#addProduct,#newProduct,#stockTable [data-edit]');
+  if(!b||!onStock()||b.disabled||!b.isConnected)return;
+  const id=b.getAttribute('data-edit');
+  intent={button:b,id:id===null?null:String(id),time:performance.now()};
+ },true);
+ window.lp108Fix4FormOpened=function(id){
+  const action=intent;
+  if(!action||!onStock()||performance.now()-action.time>1500)return;
+  if(action.id!==((id===undefined||id===null||id==='')?null:String(id)))return;
+  intent=null;
+  const form=get('stockForm');
+  if(!form||!form.querySelector('#pname')||!form.querySelector('#saveProduct'))return;
+  const token=++serial;
+  const heading=form.querySelector('h3');
+  const anchor=heading||form;
+  anchor.style.setProperty('scroll-margin-top','85px','important');
+  let back=form.querySelector('#lp108ReturnStock');
+  if(!back){
+   back=document.createElement('button');back.type='button';back.id='lp108ReturnStock';
+   back.className='secondary';back.textContent='↑ Retour à la liste';
+   back.style.cssText='min-height:44px;margin:0 0 8px;max-width:100%;';
+   if(heading)heading.after(back);else form.prepend(back);
+  }
+  back.onclick=function(){
+   ++serial;
+   const origin=action.button;
+   const target=origin.isConnected&&origin.getClientRects().length?origin:get('stockSearch')||get('stockTable');
+   if(target)target.scrollIntoView({behavior:'instant',block:'center',inline:'nearest'});
+  };
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   if(token!==serial||!onStock()||get('stockForm')!==form||!anchor.isConnected||!form.querySelector('#pname'))return;
+   anchor.scrollIntoView({behavior:'instant',block:'start',inline:'nearest'});
+  }));
+ };
+})();
+/* LP_V108_FIX4_STOCK_NAVIGATION_END */
 /* LP_V95_FIX3_VIEW_SCHEDULER: finite, read-only accounting visual jobs. */
 (function(){
  'use strict';
@@ -319,6 +362,7 @@ window.lpSignedMoneyV89={build,html,signedHtml};
   });
   window.addEventListener('keydown',function(e){if(typeof window.lpV37EarlyKey==='function')window.lpV37EarlyKey(e);},true);
   window.addEventListener('click',function(e){
+    if(window.lp123Payroll?.earlyClick(e))return; // LP_V123_FIX4_CAPTURE
     if(typeof window.lpV41StockClick==='function'&&window.lpV41StockClick(e))return;
     if(typeof window.lpV28EarlyClick==='function')window.lpV28EarlyClick(e);
   },true);
@@ -47919,6 +47963,10 @@ console.log('LEADER PHARMA SECURITE LOGIN UNIQUE V3 PROTEGEE ACTIF');
 
   let lpProductFormOpen = false;
   let lpProductFormId = undefined;
+  /* LP_V120_FIX1_LEGACY_FORM_RESET */
+  window.lp120ResetLegacyProductForm=function(){
+    lpProductFormOpen=false;lpProductFormId=undefined;
+  };
 
   const lpProductV3BaseForm =
     productForm;
@@ -48003,8 +48051,9 @@ console.log('LEADER PHARMA SECURITE LOGIN UNIQUE V3 PROTEGEE ACTIF');
   stock =
     function(){
 
-      const mustRestore =
-        lpProductFormOpen;
+      const currentForm=document.getElementById('stockForm');
+      const mustRestore=lpProductFormOpen&&typeof page!=='undefined'&&page==='stock'&&!!currentForm?.querySelector('#pname');
+      if(!mustRestore)window.lp120ResetLegacyProductForm();
 
       const savedId =
         lpProductFormId;
@@ -129502,25 +129551,32 @@ console.log('LEADER PHARMA UTILISATEURS MDP FIX25 ABSOLU ACTIF');
       return false;
     }
 
-    if(typeof __lpRemoteMeta !== 'function'){
-      return false;
-    }
-
+    const userAtStart=currentUser;
+    const agencyAtStart=typeof currentAgency==='undefined'?null:currentAgency;
     lpF292Busy = true;
 
     try{
 
-      var meta = await __lpRemoteMeta();
-
-      var remote =
-        meta &&
-        meta.rows &&
-        meta.rows[0]
-          ? meta.rows[0][meta.dataCol]
-          : null;
-
-      if(!remote || typeof remote !== 'object'){
-        return false;
+      // LP_V136_OBJECTIVES_PROJECTION: retain the legacy users fallback, without reading full state.
+      const token=await window.lpGetSessionTokenV16();
+      if(!token||currentUser!==userAtStart||
+         (typeof currentAgency!=='undefined'&&currentAgency!==agencyAtStart))return false;
+      const base=SUPABASE.url.replace(/\/$/,'');
+      const fields='users:contenu->users,_lpDailyObjectivesV2:contenu->_lpDailyObjectivesV2';
+      const response=await fetch(base+'/rest/v1/rpc/lp_read_state_v32?select='+encodeURIComponent(fields),{
+        method:'POST',
+        headers:{apikey:SUPABASE.key,Authorization:'Bearer '+token,'Content-Type':'application/json'},
+        body:'{}'
+      });
+      if(!response.ok)throw Error('OBJECTIVES_READ_'+response.status);
+      const rows=await response.json();
+      if(currentUser!==userAtStart||
+         (typeof currentAgency!=='undefined'&&currentAgency!==agencyAtStart))return false;
+      const remote=Array.isArray(rows)&&rows.length===1?rows[0]:null;
+      if(!remote||!Object.hasOwn(remote,'users')||!Object.hasOwn(remote,LP_F292_MAP)||
+         !(remote.users===null||Array.isArray(remote.users))||
+         !(remote[LP_F292_MAP]===null||(typeof remote[LP_F292_MAP]==='object'&&!Array.isArray(remote[LP_F292_MAP])))){
+        throw Error('OBJECTIVES_RESPONSE_INVALID');
       }
 
       var before =
@@ -137538,7 +137594,7 @@ console.log(MARK);
 (function(){
   'use strict';
 
-  const MASTER_VERSION = 'F29.6.0.106 MASTER PRO';
+  const MASTER_VERSION = 'F29.6.0.142 MASTER PRO';
   const MASTER_MARKER =
     'LEADER PHARMA F29.6.0.106 MASTER PRO FINAL CIBLE ACTIF';
 
@@ -137961,7 +138017,7 @@ console.log(MARK);
               E(
                 h &&
                 h.current_version ||
-                MASTER_VERSION
+                'Non confirmée'
               ) +
             '</div>' +
           '</div>' +
@@ -138294,7 +138350,7 @@ console.log(MARK);
           '<b>Version serveur :</b> ' +
           E(
             release.current_version ||
-            MASTER_VERSION
+            'Non confirmée'
           ) +
           '<br>' +
           '<b>Minimum accepté :</b> ' +
@@ -138648,7 +138704,7 @@ console.log(MARK);
 })();
 (function(){
 'use strict';
-const OFFICIAL_VERSION = 'F29.6.0.106 MASTER PRO';
+const OFFICIAL_VERSION = 'F29.6.0.142 MASTER PRO';
 const MARKER='LEADER PHARMA F29.6.0.1 MASTER PRO FINITION UNIQUE CIBLE ACTIF';
 let dailyBusy=false,dailyCheckedDay='';
 
@@ -138824,7 +138880,7 @@ console.log(MARKER);
 (function(){
   'use strict';
 
-  const OFFICIAL_VERSION = 'F29.6.0.106 MASTER PRO';
+  const OFFICIAL_VERSION = 'F29.6.0.142 MASTER PRO';
 
   const MARKER =
     'LEADER PHARMA F29.6.0.2 LIBELLE VERSION OFFICIELLE CIBLE ACTIF';
@@ -138997,7 +139053,7 @@ console.log(MARKER);
   'use strict';
 
   const OFFICIAL =
-    'F29.6.0.106 MASTER PRO';
+    'F29.6.0.142 MASTER PRO';
 
   const MARKER =
     'LEADER PHARMA F29.6.0.3 VERSION VISUELLE ABSOLUE CIBLE ACTIF';
@@ -139334,9 +139390,9 @@ console.log(MARKER);
   const MASTER_ENDPOINT =
     'https://dinainghufmsykambkyv.supabase.co/functions/v1/leader-pharma-master-update';
 
-  const MASTER_CURRENT_NUMERIC = '29.6.0.106';
+  const MASTER_CURRENT_NUMERIC = '29.6.0.142';
 
-  const MASTER_DISPLAY = 'F29.6.0.106 MASTER PRO';
+  const MASTER_DISPLAY = 'F29.6.0.142 MASTER PRO';
 
   const MARKER =
     'LEADER PHARMA F29.6.0.4 CANAL MISE A JOUR FINAL CIBLE ACTIF';
@@ -139607,9 +139663,9 @@ console.log(MARKER);
   const ENDPOINT =
     'https://dinainghufmsykambkyv.supabase.co/functions/v1/leader-pharma-master-update';
 
-  const CURRENT_NUMERIC = '29.6.0.106';
+  const CURRENT_NUMERIC = '29.6.0.142';
 
-  const DISPLAY = 'F29.6.0.106 MASTER PRO';
+  const DISPLAY = 'F29.6.0.142 MASTER PRO';
 
   const MARKER =
     'LEADER PHARMA F29.6.0.5 BOUTON UPDATE UNIQUE FINAL CIBLE ACTIF';
@@ -142585,16 +142641,16 @@ busy = false;
     'LP-MASTER-PRO-2026';
 
   const LP_CENTRAL_TECH_VERSION =
-    '29.6.0.106';
+    '29.6.0.142';
 
   const LP_CENTRAL_DISPLAY =
-    'F29.6.0.106 MASTER PRO';
+    'F29.6.0.142 MASTER PRO';
 
   const LP_CENTRAL_CHECK_EVERY =
-    6 * 60 * 60 * 1000;
+    24 * 60 * 60 * 1000;
 
   const LP_CENTRAL_LAST_CHECK =
-    'lp_master_update_central_last_check_v17';
+    'lp_master_update_central_last_check_v124';
 
   const LP_CENTRAL_LAST_PROMPT =
     'lp_master_update_central_last_prompt_v17';
@@ -142827,6 +142883,16 @@ busy = false;
     console.log('LP CENTRAL UPDATE DISPONIBLE',remoteTech);
   }
 
+  /* LP_V124_UPDATE_SAFE_VERSION */
+  function lpCentralNewer124(remote,current){
+    const parse=x=>/^\d+(?:\.\d+){1,4}$/.test(String(x))?String(x).split('.').map(Number):null;
+    const a=parse(remote),b=parse(current);if(!a||!b||![...a,...b].every(Number.isSafeInteger))return null;
+    for(let i=0;i<Math.max(a.length,b.length);i++){const d=(a[i]||0)-(b[i]||0);if(d)return d>0;}return false;
+  }
+  function lpCentralSafeMenu124(){
+    return typeof currentUser!=='undefined'&&!!currentUser&&!document.hidden&&document.documentElement.getAttribute('data-lp-ui-view')==='menu'&&!document.querySelector('dialog[open],#lpF296014UpdateModal');
+  }
+  let lpCentralAttempt124=0;
   async function lpCentralFetch(){
     const controller = new AbortController();
     const timer = setTimeout(function(){
@@ -142857,6 +142923,12 @@ busy = false;
         throw new Error('REPONSE_MASTER_INVALIDE');
       }
 
+      // Never offer or fetch an older APK even if the remote flag is stale.
+      if(data.update_available===true||data.updateAvailable===true){
+        const newer=lpCentralNewer124(lpCentralRemoteTech(data),LP_CENTRAL_TECH_VERSION);
+        if(newer===null)throw new Error('VERSION_DISTANTE_NON_VERIFIABLE');
+        if(!newer)return {...data,update_available:false,updateAvailable:false};
+      }
       return data;
     }finally{
       clearTimeout(timer);
@@ -142870,11 +142942,13 @@ busy = false;
       return lpCentralLastData;
     }
 
+    if(!opts.force&&(!lpCentralSafeMenu124()||navigator.onLine===false||Date.now()-lpCentralAttempt124<15*60*1000))return null;
     if(!opts.force && !lpCentralShouldAutoCheck()){
       return lpCentralLastData;
     }
 
     lpCentralBusy = true;
+    if(!opts.force)lpCentralAttempt124=Date.now();
 
     if(opts.manual){
       lpCentralSetCard(
@@ -142905,7 +142979,7 @@ busy = false;
 
         lpCentralDownloadButton();
 
-        if(opts.prompt !== false){
+        if(opts.prompt !== false&&(opts.manual||lpCentralSafeMenu124())){
           lpCentralShowModal(data);
         }
       }else{
@@ -143047,6 +143121,14 @@ busy = false;
     }
   );
 
+  // Reuse the central check, no additional recurring network timer.
+  let autoTimer124=null;
+  function auto124(){
+    if(!lpCentralSafeMenu124())return;
+    clearTimeout(autoTimer124);autoTimer124=setTimeout(()=>lpCentralCheck({force:false,manual:false,prompt:true}),1800);
+  }
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)auto124();});
+  new MutationObserver(auto124).observe(document.documentElement,{attributes:true,attributeFilter:['data-lp-ui-view']});
   setTimeout(function(){
     lpCentralCheck({force:false,manual:false,prompt:true});
   },8000);
@@ -143083,7 +143165,7 @@ busy = false;
     'LEADER PHARMA F29.6.0.15 UPDATE UTILISATEURS PARAMETRES ACTIF';
 
   const LP_USER_UPDATE_VERSION =
-    'F29.6.0.106 MASTER PRO';
+    'F29.6.0.142 MASTER PRO';
 
   let lpUserUpdateMountTimer = null;
   let lpUserUpdateBusy = false;
@@ -143872,8 +143954,8 @@ console.log('LEADER PHARMA F29.6.0.16 AFFICHAGE UNIQUE UPDATE UTILISATEURS ACTIF
   function persist(){ try{localStorage.setItem('lpmp_v13',JSON.stringify(db));}catch(e){} }
   function notify(message){ try{if(typeof toast==='function') toast(message);}catch(e){} }
 
-  async function request(body){
-    const r=await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  async function request(body,endpoint=ENDPOINT){
+    const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const text=await r.text();
     let data={};
     try{data=text?JSON.parse(text):{};}catch(e){data={};}
@@ -143980,28 +144062,74 @@ console.log('LEADER PHARMA F29.6.0.16 AFFICHAGE UNIQUE UPDATE UTILISATEURS ACTIF
     return changed;
   }
 
-  let pullFlight=null;
-  async function pull(force){
-    if(pullFlight)return pullFlight;
-    pullFlight=pullOnce(force);
-    try{return await pullFlight;}finally{pullFlight=null;}
+  /* LP_V127_PHOTO_CONDITIONAL_PULL — DG reads only; original upserts unchanged. */
+  const READ_ENDPOINT=ENDPOINT+'-v127';
+  let pullFlight=null,flightScope=null,flightForce=false,lastSnapshot127=null;
+  function from127(){
+    const d=new Date();d.setDate(d.getDate()-30);
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   }
-  async function pullOnce(force){
-    if(pullBusy||!isDG()) return false;
-    if(!force&&Date.now()-lastPullAt<45000) return true;
-    const auth=credentials();
-    if(!auth.username||!auth.password||!agency()) return false;
+  function scope127(){
+    if(!isDG()||!agency())return null;
+    const auth=credentials(),epoch=String(localStorage.getItem('lp_data_generation_v39')||db?._lpDataGeneration||'');
+    return JSON.stringify([n(auth.username),s(currentUser.id),n(currentUser.role),n(agency()),from127(),epoch]);
+  }
+  async function localDigest127(){
+    // No second copy of photos stored on disk. If hashing is unavailable, use full reads.
+    try{
+      if(!window.crypto?.subtle||!Array.isArray(db?.attendance))return null;
+      const bytes=new TextEncoder().encode(JSON.stringify(db.attendance));
+      const digest=await window.crypto.subtle.digest('SHA-256',bytes);
+      return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+    }catch{return null;}
+  }
+  async function pull(force){
+    const scope=scope127();if(!scope)return false;
+    if(pullFlight){
+      if(flightScope===scope&&(!force||flightForce))return pullFlight;
+      await pullFlight;
+      if(scope!==scope127())return false;
+      return pull(force);
+    }
+    flightScope=scope;flightForce=!!force;
+    pullFlight=pullOnce(force,scope);
+    try{return await pullFlight;}finally{pullFlight=null;flightScope=null;flightForce=false;}
+  }
+  async function pullOnce(force,scope){
+    if(pullBusy||!isDG())return false;
+    const auth=credentials(),who=currentUser,a=agency(),from=from127();
+    if(!auth.username||!auth.password||!a||navigator.onLine===false)return false;
+    const live=()=>currentUser===who&&scope===scope127();
     pullBusy=true;
     try{
-      const data=await request({action:'pull',agency:agency(),from_date:(function(){const d=new Date();d.setDate(d.getDate()-30);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');})()});
-      lastPullAt=Date.now();
-      const changed=mergeRemote(data.rows);
-      const pointageVisible=String(typeof page!=='undefined'?page:'')==='payroll'||n(document.body&&document.body.textContent).includes('controle dg des pointages photo');
-      if(changed&&pointageVisible&&document.documentElement.getAttribute('data-lp-ui-view')!=='menu'&&!(window.lpV28IsEditing&&window.lpV28IsEditing())&&typeof window.lpV25RefreshRhRowsOnly==='function'){
-        window.lpV25RefreshRhRowsOnly();
+      let cached=lastSnapshot127;
+      if(cached&&(cached.scope!==scope||cached.who!==who)){lastSnapshot127=null;cached=null;}
+      const local=await localDigest127();if(!live())return false;
+      const eligible=!force&&cached&&local!==null&&local===cached.local;
+      // LP_V132_PHOTO_AUTO_INTERVAL: limit automatic checks with a verified local snapshot.
+      if(eligible&&Date.now()-lastPullAt<90000)return true;
+      const body={action:'pull',agency:a,from_date:from};
+      if(eligible)body.known_snapshot=cached.remote;
+      let data=await request(body,READ_ENDPOINT);if(!live())return false;
+      if(data.not_modified===true){
+        if(!eligible||data.snapshot!==cached.remote)throw Error('PHOTO_SNAPSHOT_INVALID');
+        // A concurrent local edit/deletion or cache replacement requires a fresh complete response.
+        const current=await localDigest127();if(!live())return false;
+        if(current===cached.local){lastPullAt=Date.now();return true;}
+        data=await request({action:'pull',agency:a,from_date:from},READ_ENDPOINT);if(!live())return false;
       }
+      if(data.not_modified===true||!Array.isArray(data.rows)||!/^[a-f0-9]{64}$/.test(String(data.snapshot||'')))throw Error('PHOTO_SNAPSHOT_INVALID');
+      const changed=mergeRemote(data.rows);
+      // Feed the existing continuity owner only after the V127 scope check.
+      if(window.lpPhotoContinuityV74){data.rows.forEach(window.lpPhotoContinuityV74.remember);window.lpPhotoContinuityV74.retain();}
+      if(window.lpPhotoRemovalV72)window.lpPhotoRemovalV72.clean();
+      const after=await localDigest127();if(!live())return false;
+      lastSnapshot127=after===null?null:{scope,who,local:after,remote:data.snapshot};
+      lastPullAt=Date.now();
+      const pointageVisible=String(typeof page!=='undefined'?page:'')==='payroll'||n(document.body&&document.body.textContent).includes('controle dg des pointages photo');
+      if(changed&&pointageVisible&&document.documentElement.getAttribute('data-lp-ui-view')!=='menu'&&!(window.lpV28IsEditing&&window.lpV28IsEditing())&&typeof window.lpV25RefreshRhRowsOnly==='function')window.lpV25RefreshRhRowsOnly();
       return true;
-    }catch(e){console.warn('LP FIX6 LECTURE DG',e);return false;}
+    }catch(e){console.warn('LP V127 LECTURE DG',e);return false;}
     finally{pullBusy=false;}
   }
 
@@ -144109,9 +144237,10 @@ lp171019CentralPull.__lpFix9Base=basePull;try{window.lp171019CentralPull=lp17101
     if(typeof page==='undefined'||page!=='payroll'||document.documentElement.getAttribute('data-lp-ui-view')!=='page')return;
     if(typeof window.lpV25RefreshRhRowsOnly==='function'&&!(window.lpV28IsEditing&&window.lpV28IsEditing()))window.lpV25RefreshRhRowsOnly();
   }
-  async function refresh(force){
-    if(!isDG()||String(typeof page!=='undefined'?page:'')!=='payroll')return;
-    try{if(window.LeaderPharmaAttendanceV1&&typeof window.LeaderPharmaAttendanceV1.pull==='function')await window.LeaderPharmaAttendanceV1.pull(force===true);}catch(e){console.warn('LP FIX11 PULL',e);}
+  async function refresh(){
+    if(!isDG()||String(typeof page!=='undefined'?page:'')!=='payroll'||document.hidden)return;
+    // This hook is called by navigation and timers. The manual button owns full reads.
+    try{await window.LeaderPharmaAttendanceV1?.pullAuto();}catch(e){console.warn('LP FIX11 PULL',e);}
     renderTable();
   }
   try{
@@ -147217,10 +147346,10 @@ function suppliersPage53(){
 /* LEADER PHARMA VERSION APK / SERVEUR ALIGNEE V11 */
 (function(){
   'use strict';
-  window.LP_INSTALLED_TECHNICAL_VERSION='29.6.0.106';
-  window.LP_INSTALLED_DISPLAY_VERSION='F29.6.0.106 MASTER PRO';
+  window.LP_INSTALLED_TECHNICAL_VERSION='29.6.0.142';
+  window.LP_INSTALLED_DISPLAY_VERSION='F29.6.0.142 MASTER PRO';
   try{
-    if(typeof db!=='undefined'&&db){db.version='F29.6.0.106 MASTER PRO';if(typeof save==='function')save();}
+    /* Installed APK identity is local; do not persist version labels to shared business state. */
   }catch(e){}
   console.log('LEADER PHARMA VERSION APK SERVEUR ALIGNEE 29.6.0.106 V11 ACTIF');
 })();
@@ -147231,7 +147360,7 @@ function suppliersPage53(){
   'use strict';
   if(window.__LP_VERSION_UNIQUE_V12__)return;
   window.__LP_VERSION_UNIQUE_V12__=true;
-  const DISPLAY='F29.6.0.106 MASTER PRO';
+  const DISPLAY='F29.6.0.142 MASTER PRO';
 
   function corrigerTexte(root){
     try{
@@ -147255,9 +147384,9 @@ function suppliersPage53(){
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',schedule,{once:true});
   else schedule();
   new MutationObserver(schedule).observe(document.documentElement,{subtree:true,childList:true,characterData:true});
-  window.LP_INSTALLED_TECHNICAL_VERSION='29.6.0.106';
+  window.LP_INSTALLED_TECHNICAL_VERSION='29.6.0.142';
   window.LP_INSTALLED_DISPLAY_VERSION=DISPLAY;
-  try{if(typeof db!=='undefined'&&db){db.version=DISPLAY;if(typeof save==='function')save();}}catch(e){}
+  /* LP_V124_FIX1_LOCAL_VERSION: no shared-state save for a display label. */
   console.log('LEADER PHARMA MASTER PRO AFFICHAGE UNIQUE PARTOUT V12 ACTIF');
 })();
 
@@ -147297,6 +147426,7 @@ function suppliersPage53(){
     '/rest/v1/rpc/lp_set_stock_dg',
     '/rest/v1/rpc/lp_save_product_dg_v41',
     '/rest/v1/rpc/lp_save_product_purchase_v94',
+    '/rest/v1/rpc/lp_save_product_v121',
     '/rest/v1/rpc/lp_purchases_read_v94',
     '/rest/v1/rpc/lp_user_rescue_v95',
     '/rest/v1/rpc/lp_receive_purchase_line_v95',
@@ -147752,6 +147882,7 @@ console.log('LEADER PHARMA V25 RH ACTUALISATION UNIQUE SANS MOUVEMENT ACTIF');
   }
   function rememberPaint(){paintModel=modelFingerprint();paintNode=document.getElementById('content')?.firstElementChild||null;paintContext88=JSON.stringify([user()?.id||user()?.username,user()?.role,typeof currentAgency==='undefined'?'':currentAgency]);}
   function mountAccountingBack(){
+    if(typeof window.lp118MountAccounting==='function')window.lp118MountAccounting();
     if(route()!=='accounting')return;
     const content=document.getElementById('content');
     if(!content||document.getElementById('lpV32AccountingBack'))return;
@@ -147797,6 +147928,7 @@ console.log('LEADER PHARMA V25 RH ACTUALISATION UNIQUE SANS MOUVEMENT ACTIF');
       if(typeof window.lpV38InstallRhRefresh==='function')window.lpV38InstallRhRefresh();
     }
     if(typeof window.lpV37GuardSettings==='function')window.lpV37GuardSettings();
+    window.lp124Maintenance?.mount();
     if(typeof window.lpV37MountAdmin==='function')window.lpV37MountAdmin();
     if(route()==='stock'&&typeof window.lpV36Fix1MountStock==='function')window.lpV36Fix1MountStock();
     if(route()==='settings'&&typeof window.lpV35MountPassword==='function')window.lpV35MountPassword();
@@ -147811,6 +147943,8 @@ console.log('LEADER PHARMA V25 RH ACTUALISATION UNIQUE SANS MOUVEMENT ACTIF');
   function mountReadyMenu(){
     if(!user())return;
     if(typeof window.lpV37MarkDGMenu==='function')window.lpV37MarkDGMenu();
+    if(typeof window.lp123Payroll?.mount==='function')window.lp123Payroll.mount();
+    window.lp124Maintenance?.menuNotice();
     if(dg())['lp17813AddMenu','lp1797AddMenu','lp1798FixMenu','lp17100AddMenu','lpF296017DG360EnsureMenu'].forEach(function(name){
       if(typeof window[name]==='function')window[name]();
     });
@@ -148170,7 +148304,7 @@ function lockState(username){const all=read(LOCK),v=all[username]||{failures:0,u
 function clearLock(username){const all=read(LOCK);delete all[username];write(LOCK,all);}
 function failLocal(username){const all=read(LOCK),v=lockState(username);v.failures=(v.failures||0)+1;if(v.failures>=5)v.until=Date.now()+900000;all[username]=v;write(LOCK,all);return v;}
 function lockMessage(seconds){return 'Compte temporairement verrouillé. Réessayez dans '+Math.max(1,Math.ceil(seconds/60))+' min ou contactez le DG.';}
-async function post(path,body,token){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),path==='leader-pharma-login-v37'?30000:60000);try{const r=await fetch(base+'/functions/v1/'+path,{method:'POST',headers:{apikey:SUPABASE.key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body),cache:'no-store',signal:controller.signal});return {status:r.status,data:await r.json()};}finally{clearTimeout(timer);}}
+async function post(path,body,token){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),['leader-pharma-login-v37','leader-pharma-login-v121'].includes(path)?30000:60000);try{const r=await fetch(base+'/functions/v1/'+path,{method:'POST',headers:{apikey:SUPABASE.key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body),cache:'no-store',signal:controller.signal});return {status:r.status,data:await r.json()};}finally{clearTimeout(timer);}}
 function session(data){window.lpAccessToken=data.access_token;window.lpDGAccessToken=data.access_token;window.lpRefreshToken=data.refresh_token||'';window.lpDGRefreshToken=data.refresh_token||'';sessionStorage.setItem('lp_f296017_jwt_session_v1',JSON.stringify({access_token:data.access_token,refresh_token:data.refresh_token||'',expires_at:data.expires_at||0}));}
 const hex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join('');
 async function digest(password,salt){const bytes=Uint8Array.from(salt.match(/../g),v=>parseInt(v,16));const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:bytes,iterations:120000},material,256));}
@@ -148220,7 +148354,9 @@ async function loginOnce(){
  loginBusy=true;lastLogin=performance.now();const button=get('loginBtn');if(button){button.disabled=true;button.textContent='Connexion…';}
  try{
   if(navigator.onLine===false)return await offlineLogin(username,password);
-  const {data,status}=await post('leader-pharma-login-v37',{username,password});
+  /* LP_V121_FAST_LOGIN */
+  const started121=performance.now();
+  const {data,status}=await post('leader-pharma-login-v121',{username,password});
   if(!data.ok){
    if(data.error==='INVALID_CREDENTIALS'){
     if(data.retry_after){const all=read(LOCK);all[username]={failures:5,until:Date.now()+data.retry_after*1000};write(LOCK,all);message(lockMessage(data.retry_after));}
@@ -148235,6 +148371,7 @@ async function loginOnce(){
   if(n(data.profile?.username)!==username||!data.access_token)throw new Error('PROFILE_MISMATCH');
   try{await cache(data.profile,password);}catch{message('Connexion validée ; cache hors ligne indisponible sur cet appareil.');}
   window.lpOfflineV41=false;enter(data.profile,password,data);
+  window.lp121Timings={...window.lp121Timings,loginMs:Math.round(performance.now()-started121)};
   if(typeof window.lp1794UpdateNetwork==='function')window.lp1794UpdateNetwork();
   return true;
  }catch(error){
@@ -148661,9 +148798,14 @@ function state(message){if(page!=='payroll'||document.documentElement.getAttribu
 async function rpc(changes){
  const token=await window.lpGetSessionTokenV16();
  const base=SUPABASE.url.replace(/\/$/,'');
- const res=await fetch(base+'/rest/v1/rpc/'+(changes?'lp_write_state_v32':'lp_read_state_v32'),{method:'POST',headers:{apikey:SUPABASE.key,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:changes?JSON.stringify({p_state:changes}):'{}'});
+ // LP_V125_RH_PROJECTED_READ: same authenticated RPC and generation guard; only RH response projected.
+ const path=changes?'lp_write_state_v32':'lp_read_state_v32?select='+encodeURIComponent('rhRequests:contenu->rhRequests');
+ const res=await fetch(base+'/rest/v1/rpc/'+path,{method:'POST',headers:{apikey:SUPABASE.key,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:changes?JSON.stringify({p_state:changes}):'{}'});
  if(!res.ok)throw new Error('SERVER_'+res.status);
- const rows=await res.json();if(!Array.isArray(rows)||!rows[0]||!rows[0].contenu)throw new Error('SERVER_STATE_MISSING');return rows[0].contenu;
+ const rows=await res.json();if(!Array.isArray(rows)||!rows[0])throw new Error('SERVER_STATE_MISSING');
+ if(changes){if(!rows[0].contenu)throw new Error('SERVER_STATE_MISSING');return rows[0].contenu;}
+ if(!Object.prototype.hasOwnProperty.call(rows[0],'rhRequests')||!(rows[0].rhRequests===null||Array.isArray(rows[0].rhRequests)))throw new Error('RH_PROJECTION_INVALID');
+ return {rhRequests:rows[0].rhRequests||[]};
 }
 function merge(remote){
  const before=signature();
@@ -148897,7 +149039,7 @@ window.lpPhotoRemovalV72=Object.freeze({hash,clean,sync});
       ?input:input&&input.url||'';
     const response=await fetchBase.apply(this,arguments);
     if(response.ok&&
-       url.includes('/leader-pharma-attendance-jwt-v2')){
+       url.includes('/leader-pharma-attendance-jwt-v2')&&!url.includes('/leader-pharma-attendance-jwt-v2-v127')){ // LP_V127_SCOPE_BEFORE_CONTINUITY
       try{
         const data=await response.clone().json();
         if(data.ok&&Array.isArray(data.rows)){
@@ -149205,10 +149347,13 @@ async function refresh79(){
  flight=(async()=>{try{
   document.getElementById('lpT79State').textContent='Réception des données du serveur…';
   const token=await window.lpGetSessionTokenV16();
-  const res=await fetch(SUPABASE.url.replace(/\/$/,'')+'/rest/v1/rpc/lp_read_state_v32',{method:'POST',headers:{apikey:SUPABASE.key,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}'});
-  if(!res.ok)throw Error('SERVER_'+res.status);const data=await res.json(),remote=data?.[0]?.contenu;if(!remote)throw Error('STATE_MISSING');
+  // LP_V128_FINANCE_PROJECTED_READ: read only the six arrays consumed by treasury.
+  const fields=['sales','expenses','treasury','purchases','purchaseBatches','returns'];
+  const res=await fetch(SUPABASE.url.replace(/\/$/,'')+'/rest/v1/rpc/lp_read_state_v32?select='+encodeURIComponent(fields.map(k=>k+':contenu->'+k).join(',')),{method:'POST',headers:{apikey:SUPABASE.key,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}'});
+  if(!res.ok)throw Error('SERVER_'+res.status);const data=await res.json(),remote=Array.isArray(data)&&data.length===1?data[0]:null;
+  if(!remote||!fields.every(k=>Object.prototype.hasOwnProperty.call(remote,k)&&(remote[k]===null||Array.isArray(remote[k]))))throw Error('STATE_MISSING');
   if(currentUser!==user||currentAgency!==agency)return false;
-  for(const k of ['sales','expenses','treasury','purchases','purchaseBatches','returns']){
+  for(const k of fields){
    const m=new Map((db[k]||[]).map((r,i)=>[rowKey(k,r)||'local-unresolved:'+i,r]));for(const [i,r] of (remote[k]||[]).entries()){const key=rowKey(k,r)||'remote-unresolved:'+i;m.set(key,{...m.get(key),...r});}db[k]=[...m.values()];
   }
   lastRead='Données distantes reçues à '+new Date().toLocaleTimeString('fr-FR')+' ; opérations locales conservées.';render79();return true;
@@ -149236,7 +149381,7 @@ window.lpTreasury79={project,paid,refresh:refresh79};treasury=render79;window.tr
  const tell=t=>{if(typeof toast==='function')toast(t);};
  function status(t){const el=get('lpStockConfirmedStatus');if(el)el.textContent=t;}
  function persist(){localStorage.setItem('lpmp_v13',JSON.stringify(db));}
- async function rpc(name,body,who){
+ async function rpc(name,body,who,knownEpoch=null){
   if(navigator.onLine===false)throw Error('Hors ligne. Saisie conservée.');
   const token=await window.lpGetSessionTokenV16();
   if(actor()!==who)throw Error('Le compte a changé. Rouvrez la fiche.');
@@ -149251,7 +149396,8 @@ window.lpTreasury79={project,paid,refresh:refresh79};treasury=render79;window.tr
    }finally{clearTimeout(timer);}
   }
   // Read the generation for this isolated operation, not for a bulk snapshot.
-  const epoch=await call('lp_data_generation_v39',{});
+  if(name==='lp_product_preflight_v120')return call(name,body,null);
+  const epoch=knownEpoch??await call('lp_data_generation_v39',{});
   if(!Number.isSafeInteger(Number(epoch))||Number(epoch)<1)throw Error('Vérification serveur impossible.');
   if(actor()!==who)throw Error('Le compte a changé.');
   return call(name,body,epoch);
@@ -149264,27 +149410,138 @@ window.lpTreasury79={project,paid,refresh:refresh79};treasury=render79;window.tr
   for(const r of incoming.values())if(!existing.has(key(r))){db.products.push(r);existing.add(key(r));}
   persist();
  }
+ /* LP_V120_FIX1_STOCK_REFRESH_GUARD */
+ function activeProductForm120(){
+  if(typeof page==='undefined'||page!=='stock')return null;
+  const form=get('stockForm');
+  return form?.querySelector('#pname')&&form.querySelector('#saveProduct')?form:null;
+ }
+ function snapshot120(form){
+  return JSON.stringify(Array.from(form.querySelectorAll('input,select,textarea')).map(el=>[el.id,el.type==='checkbox'||el.type==='radio'?el.checked:el.value]));
+ }
+ function formState120(){
+  if(busy)return 'saving';
+  const form=activeProductForm120();
+  if(!form)return 'none';
+  if(!draft||draft.agency!==agency()||draft.owner!==actor()||draft.initial==null)return 'untracked';
+  if(draft.attempted)return 'attempted';
+  return draft.initial===snapshot120(form)?'clean':'dirty';
+ }
+ function closeProduct120(){
+  window.lp120ResetLegacyProductForm?.();
+  draft=null;
+  const form=get('stockForm');if(form)form.replaceChildren();
+ }
+ function bindClose120(){
+  const form=activeProductForm120();if(!form||form.querySelector('#lp120CloseProduct'))return;
+  const b=document.createElement('button');b.type='button';b.id='lp120CloseProduct';b.className='secondary';b.textContent='Fermer la fiche';b.style.cssText='min-height:44px;margin:8px 0;';
+  b.onclick=()=>{
+   const state=formState120();
+   if(state==='saving'){tell('Enregistrement serveur en cours.');return;}
+   if(state==='attempted'&&!window.confirm('Enregistrement non confirmé : fermer la fiche puis actualiser le stock pour vérifier si le serveur a enregistré le produit ?'))return;
+   if((state==='dirty'||state==='untracked')&&!window.confirm('Fermer la fiche sans conserver les modifications non enregistrées ?'))return;
+   closeProduct120();tell('Fiche fermée.');
+  };
+  const save=form.querySelector('#saveProduct');save.after(b);
+ }
  async function read(force=false){
+  if(busy||activeProductForm120())return false;
   if(reading)return reading;
   const who=actor(),a=agency();if(!who||!a)return false;
   if(!force&&lastActor===s(who.id||who.username)&&lastAgency===a&&Date.now()-lastRead<60000)return true;
   reading=(async()=>{
    status('Réception du stock…');
    try{
-    const data=await rpc('lp_read_state_v32',{},who);
+    // LP_V126_STOCK_PROJECTED_READ: unchanged authenticated RPC and generation check.
+    const data=await rpc('lp_read_state_v32?select='+encodeURIComponent('products:contenu->products'),{},who);
     if(actor()!==who||agency()!==a)return false;
-    const state=Array.isArray(data)?data[0]?.contenu:null;
-    if(!state||!Array.isArray(state.products))throw Error('Catalogue non confirmé.');
-    installRows(state.products,a);lastRead=Date.now();lastAgency=a;lastActor=s(who.id||who.username);
-    if(typeof page!=='undefined'&&page==='stock'&&!get('pname')&&typeof drawStock==='function')drawStock(get('stockSearch')?.value||'');
+    if(busy||activeProductForm120()){status('Fiche ouverte : stock local conservé.');return false;}
+    const rows=Array.isArray(data)&&data.length===1?data[0]?.products:null;
+    if(!Array.isArray(rows))throw Error('Catalogue non confirmé.');
+    installRows(rows,a);lastRead=Date.now();lastAgency=a;lastActor=s(who.id||who.username);
+    if(typeof page!=='undefined'&&page==='stock'&&!activeProductForm120()&&typeof drawStock==='function')drawStock(get('stockSearch')?.value||'');
     status('Stock reçu du serveur.');return true;
    }catch(e){status('Stock local conservé. Réception non confirmée.');return false;}
   })();try{return await reading;}finally{reading=null;}
  }
+ /* LP_V122_LOT_ACTIONS — use only the existing confirmed V121 save owner. */
+ function lotValue122(v){return s(v).toLowerCase();}
+ function lotInfo122(form,heading,info){
+  const h=form.querySelector('h3');if(h)h.textContent=heading;
+  let notice=form.querySelector('#lp122LotInfo');
+  if(!notice){notice=document.createElement('p');notice.id='lp122LotInfo';notice.className='muted';notice.setAttribute('role','status');(h||form.firstElementChild||form).after(notice);if(!form.contains(notice))form.prepend(notice);}
+  notice.textContent=info;
+ }
+ function validLot122(p){return !!s(p.lot)&&/^\d{4}-\d{2}-\d{2}$/.test(s(p.expiry))&&Number.isFinite(Date.parse(p.expiry+'T00:00:00Z'))&&new Date(p.expiry+'T00:00:00Z').toISOString().slice(0,10)===p.expiry&&p.expiry>window.lp109Expiry.today();}
+ function blocked122(p){return !!p._lpWithdrawalId||!!window.lp114LocalCheck?.(p,agency(),draft?.epoch);}
+ function clean122(){
+  if(!dg()||formState120()!=='clean'){tell('Enregistrez ou fermez la fiche en cours avant de changer d’action.');return false;}
+  return true;
+ }
+ function lotActions122(form){
+  if(!draft?.prior||!dg()||form.querySelector('#lp122LotActions'))return;
+  const panel=document.createElement('div');panel.id='lp122LotActions';panel.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;';
+  const mk=(id,label,fn)=>{const b=document.createElement('button');b.type='button';b.id=id;b.className='secondary';b.textContent=label;b.style.cssText='min-height:44px;white-space:normal;flex:1 1 150px;';b.onclick=fn;panel.append(b);return b;};
+  mk('lp122EditLot','Modifier la fiche',()=>{if(clean122())get('pname')?.focus();});
+  mk('lp122SameLot','Réapprovisionner le même lot',()=>{
+   if(!clean122())return;
+   const prior=draft.prior;
+   if(!validLot122(prior)||blocked122(prior)){tell('Lot retiré, suspendu, expiré ou date/lot inconnu : vérifiez le lot avant tout réapprovisionnement.');return;}
+   if(!Number.isSafeInteger(Number(prior.stock))||Number(prior.stock)<0){tell('Stock à vérifier.');return;}
+   draft.mode122='same';
+   // Read the exact scoped prior, not a legacy form's cross-agency fallback.
+   for(const [id,value] of Object.entries({pname:prior.name,plot:prior.lot,pexp:prior.expiry,pstock:prior.stock,pbarcode:prior.barcode??prior.ean??'',pprice:prior.retailPrice??prior.price??0,pwholesale:prior.wholesalePrice??prior.cost??0,pcost:prior.cost??0,pmin:prior.min??0}))get(id).value=String(value??'');
+   for(const id of ['pname','plot','pexp','pstock','pbarcode'])get(id).readOnly=true;
+   const label=document.createElement('label');label.textContent='Quantité reçue à ajouter';
+   const input=document.createElement('input');input.id='lp122ReceivedQty';input.type='number';input.min='1';input.step='1';input.inputMode='numeric';input.placeholder='Ex. 20';
+   label.append(input);const total=document.createElement('p');total.id='lp122StockPreview';label.append(total);
+   const sync=()=>{const raw=s(input.value),q=Number(raw),ok=raw!==''&&Number.isSafeInteger(q)&&q>0&&Number.isSafeInteger(Number(prior.stock)+q);get('pstock').value=String(ok?Number(prior.stock)+q:Number(prior.stock));total.textContent='Stock actuel : '+prior.stock+' — nouveau total : '+get('pstock').value;};
+   input.addEventListener('input',sync);get('pstock').before(label);sync();
+   panel.remove();lotInfo122(form,'Réapprovisionner le même lot','Lot '+prior.lot+' — péremption '+prior.expiry+'. Saisissez uniquement la quantité reçue ; le total est calculé automatiquement.');
+   get('saveProduct').textContent='Confirmer le réapprovisionnement';draft.initial=snapshot120(form);input.focus();
+  });
+  mk('lp122NewLot','Ajouter un nouveau lot',()=>{
+   if(!clean122())return;
+   const source=structuredClone(draft.prior),who=actor(),a=agency();
+   productForm();
+   const next=activeProductForm120();
+   if(!next||!draft||draft.prior||draft.owner!==who||draft.agency!==a||s(draft.id)===s(source.id)){tell('Impossible d’ouvrir une nouvelle fiche distincte.');return;}
+   draft.mode122='new';draft.source122=source;
+   const values={pname:source.name,plot:'',pexp:'',pstock:'',pbarcode:'',pprice:source.retailPrice??source.price??0,pwholesale:source.wholesalePrice??source.cost??0,pcost:source.cost??0,pmin:source.min??0};
+   for(const [id,value] of Object.entries(values))get(id).value=String(value??'');
+   get('pname').readOnly=true;
+   lotInfo122(next,'Ajouter un nouveau lot','Ancien lot conservé : '+(source.lot||'non renseigné')+'. Renseignez le nouveau lot, sa date et la quantité réellement reçue. Vérifiez les prix proposés. Si le code-barres est déjà utilisé, laissez-le vide.');
+   get('saveProduct').textContent='Confirmer le nouveau lot';draft.initial=snapshot120(next);get('plot').focus();
+  });
+  const heading=form.querySelector('h3');if(heading)heading.after(panel);else form.prepend(panel);
+ }
+ function validateLot122(p){
+  const prior=draft?.prior;
+  if(prior&&s(prior.lot)&&lotValue122(p.lot)!==lotValue122(prior.lot)){
+   if(draft.mode122||!['0',0].includes(prior.stock))throw Error('Ce lot ne peut être remplacé que si son stock est à zéro. Utilisez Ajouter un nouveau lot.');
+   if(!validLot122(p)||!Number.isSafeInteger(p.stock)||p.stock<=0||s(p.name)!==s(prior.name)){
+    throw Error('Indiquez le nouveau lot, sa nouvelle date de péremption et la quantité reçue.');
+   }
+   if(blocked122({...prior,expiry:p.expiry}))throw Error('Cette référence est suspendue ou retirée.');
+   if(db.products.some(row=>row.agency===p.agency&&String(row.id)!==String(p.id)&&
+       lotValue122(row.name)===lotValue122(p.name)&&lotValue122(row.lot)===lotValue122(p.lot))){
+    throw Error('Ce lot existe déjà dans cette agence. Ouvrez sa fiche pour le réapprovisionner.');
+   }
+  }
+  if(draft?.mode122==='same'){
+   const raw=s(get('lp122ReceivedQty')?.value),q=Number(raw),total=Number(prior.stock)+q;
+   if(!validLot122(prior)||blocked122(prior)||raw===''||!Number.isSafeInteger(q)||q<=0||!Number.isSafeInteger(total)||p.stock!==total||p.name!==s(prior.name)||p.expiry!==s(prior.expiry)||lotValue122(p.lot)!==lotValue122(prior.lot))throw Error('Vérifiez la quantité reçue et le lot. Aucun enregistrement effectué.');
+  }
+  if(draft?.mode122==='new'){
+   const source=draft.source122;
+   if(!source||p.name!==s(source.name)||!validLot122(p)||lotValue122(p.lot)===lotValue122(source.lot)||!s(get('pstock')?.value)||p.stock<=0)throw Error('Indiquez un numéro de lot différent, une péremption future et une quantité positive.');
+   if(p.barcode&&s(source.barcode||source.ean)===p.barcode)throw Error('Ce code-barres est déjà utilisé par l’ancien lot. Laissez-le vide pour cette nouvelle référence.');
+  }
+ }
  function open(id){
   if(!dg()){tell('Modification réservée au DG.');return;}
   const p=(db.products||[]).find(r=>s(r.id)===s(id)&&n(r.agency)===n(agency()));
-  draft={id:p?.id??uid(),agency:agency(),prior:p?structuredClone(p):null,attempted:false};
+  draft={id:p?.id??uid(),agency:agency(),owner:actor(),prior:p?structuredClone(p):null,attempted:false,initial:null,epoch:Number(localStorage.getItem('lp_data_generation_v39')||db?._lpDataGeneration)};
  }
  function product(){
   const value=id=>s(get(id)?.value),num=id=>Number(value(id));
@@ -149296,40 +149553,48 @@ window.lpTreasury79={project,paid,refresh:refresh79};treasury=render79;window.tr
  function duplicate(r,rows){return rows.find(x=>n(x.agency)===n(r.agency)&&s(x.id)!==s(r.id)&&((r.barcode&&s(x.barcode||x.ean)===r.barcode)||(n(x.name)===n(r.name)&&n(x.lot)===n(r.lot)&&s(x.expiry)===s(r.expiry))));}
  async function saveProduct(button){
   if(busy)return false;if(!dg()){tell('Modification réservée au DG.');return false;}
-  let p;try{p=product();}catch(e){tell(e.message);return false;}
+  if(!activeProductForm120()||!draft||draft.owner!==actor()||draft.agency!==agency()){tell('Rouvrez la fiche dans le compte et l’agence concernés.');return false;}
+  let p;try{p=product();validateLot122(p);}catch(e){tell(e.message);return false;}
   const formDraft=draft,who=actor();busy=true;button.disabled=true;const label=button.textContent;button.textContent='Confirmation serveur…';
   try{
-   // Preflight uses the server catalogue, not a potentially stale local list.
-   const data=await rpc('lp_read_state_v32',{},who),rows=data?.[0]?.contenu?.products;
-   if(!Array.isArray(rows))throw Error('Catalogue non confirmé. Saisie conservée.');
+   /* LP_V121_ATOMIC_PRODUCT_SAVE — one call, validation and V94 write within same transaction. */
+   const started121=performance.now(),epoch=formDraft.epoch;
+   if(!Number.isSafeInteger(epoch)||epoch<1||epoch!==Number(localStorage.getItem('lp_data_generation_v39')||db?._lpDataGeneration))throw Error('Génération non confirmée. Actualisez et rouvrez la fiche.');
    if(actor()!==who||draft!==formDraft||agency()!==p.agency)throw Error('La fiche ou le compte a changé.');
-   const previous=rows.find(x=>key(x)===key(p));
-   if(!formDraft.prior&&duplicate(p,rows))throw Error('Ce produit et ce lot existent déjà. Utilisez Modifier ou Réception de stock.');
-   let result;
-   // A new-product retry keeps its original ID after a lost HTTP response.
-   if(!formDraft.prior&&previous){
-    if(!formDraft.attempted||fields.some(k=>s(previous[k])!==s(p[k])))throw Error('Produit déjà présent. Actualisez avant de modifier.');
-    result=previous;
-   }else{
-    const expected=formDraft.prior?.stock??null;
-    formDraft.attempted=true;
-    result=await rpc('lp_save_product_purchase_v94',{p_product:p,p_expected_stock:expected,p_change_stock:!formDraft.prior||p.stock!==Number(expected),p_operation:window.lp94OperationId(p,expected,!formDraft.prior||p.stock!==Number(expected))},who);
+   const expected=formDraft.prior?.stock??null,change=!formDraft.prior||p.stock!==Number(expected);
+   const fingerprint=JSON.stringify([p,expected,change,epoch]);
+   if(formDraft.pending&&formDraft.pending.fingerprint!==fingerprint){
+    throw Error('Rétablissez les valeurs de la réception précédente pour la vérifier.');
    }
+   if(!formDraft.pending){
+    formDraft.pending={fingerprint,operation:window.lp94OperationId(p,expected,change)};
+   }
+   formDraft.attempted=true;
+   const result=await rpc('lp_save_product_v121',{p_product:p,p_expected_stock:expected,p_change_stock:change,p_operation:formDraft.pending.operation,p_generation:epoch,p_new:!formDraft.prior},who,epoch);
+   window.lp121Timings={...window.lp121Timings,saveMs:Math.round(performance.now()-started121)};
    if(key(result)!==key(p)||!Number.isSafeInteger(Number(result.stock)))throw Error('Produit non confirmé. Saisie conservée.');
    if(actor()!==who||draft!==formDraft||agency()!==p.agency)throw Error('Produit reçu au serveur. Rouvrez le stock du compte concerné.');
-   installRows([result],p.agency);draft=null;lastRead=0;
-   const form=get('stockForm');if(form)form.replaceChildren();
+   installRows([result],p.agency);closeProduct120();lastRead=0;
    if(typeof drawStock==='function')drawStock(get('stockSearch')?.value||'');
-   status('Produit confirmé au serveur.');tell('Produit confirmé au serveur.');return true;
+   status('Produit confirmé au serveur. ('+(window.lp121Timings.saveMs/1000).toFixed(1).replace('.',',')+' s)');tell('Produit confirmé au serveur.');return true;
   }catch(e){
    const message=s(e.message).includes('STOCK_CHANGED_REFRESH')?'Une vente a modifié ce stock. Saisie conservée : actualisez et rouvrez la fiche.':'Enregistrement non confirmé. '+(e.name==='AbortError'?'Délai dépassé. Réessayez : le même identifiant sera conservé.':e.message);
    status(message);tell(message);return false;
-  }finally{busy=false;button.disabled=false;button.textContent=label;}
+  }finally{
+   busy=false;button.disabled=false;
+   button.textContent=draft===formDraft&&formDraft.attempted?'Réessayer / vérifier la réception':label;
+  }
  }
  function click(e){
   if(typeof page==='undefined'||page!=='stock')return false;
   const b=e.target?.closest?.('#saveProduct,[data-edit],#newProduct,#lpStockConfirmedRefresh');if(!b)return false;
-  if(b.id==='lpStockConfirmedRefresh'){e.preventDefault();e.stopImmediatePropagation();if(!get('pname'))read(true);else tell('Terminez la fiche avant d’actualiser.');return true;}
+  if(b.id==='lpStockConfirmedRefresh'){
+   e.preventDefault();e.stopImmediatePropagation();
+   const state=formState120();
+   if(state==='saving'){tell('Enregistrement serveur en cours.');return true;}
+   if(state==='dirty'||state==='attempted'||state==='untracked'){bindClose120();tell('Enregistrez ou fermez la fiche avant d’actualiser.');return true;}
+   closeProduct120();read(true);return true;
+  }
   if(b.id==='saveProduct'){
    e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();saveProduct(b);return true;
   }
@@ -149344,13 +149609,228 @@ window.lpTreasury79={project,paid,refresh:refresh79};treasury=render79;window.tr
  }
  function boot(){
   if(typeof productForm!=='function'||typeof stock!=='function')return;
-  const baseForm=productForm;productForm=function(id){open(id);const result=baseForm.apply(this,arguments);const button=get('saveProduct');if(button)button.onclick=()=>saveProduct(button);return result;};window.productForm=productForm;
-  const baseStock=stock;stock=function(){const r=baseStock.apply(this,arguments);mount();if(!get('pname'))read(false);return r;};window.stock=stock;
+  const baseForm=productForm;productForm=function(id){
+   const state=formState120();
+   if(['saving','dirty','attempted','untracked'].includes(state)){bindClose120();tell('Enregistrez ou fermez la fiche en cours.');return;}
+   closeProduct120();open(id);const result=baseForm.apply(this,arguments);
+   const form=activeProductForm120(),button=form?.querySelector('#saveProduct');
+   if(button&&draft){button.onclick=()=>saveProduct(button);draft.initial=snapshot120(form);bindClose120();lotActions122(form);}
+   window.lp108Fix4FormOpened(id);return result;
+  };window.productForm=productForm;
+  const baseStock=stock;
+  let searchScope=null;
+  stock=function(){
+   const search=get('stockSearch');
+   if(typeof page!=='undefined'&&page==='stock'&&search&&document.activeElement===search&&
+      searchScope?.field===search&&searchScope.who===actor()&&searchScope.agency===agency()&&
+      !window.__LP_V28_NAVIGATING__&&!activeProductForm120()){
+    mount();
+    read(false);
+    return;
+   }
+   // Never rebuild an active product editor from an automatic stock refresh.
+   if(activeProductForm120()&&!window.__LP_V28_NAVIGATING__){mount();bindClose120();return;}
+   if(!activeProductForm120()&&!busy){window.lp120ResetLegacyProductForm?.();draft=null;}
+   const r=baseStock.apply(this,arguments);
+   const field=get('stockSearch');
+   searchScope=field?{field,who:actor(),agency:agency()}:null;
+   if(field){
+    field.setAttribute('autocomplete','off');
+    field.setAttribute('autocorrect','off');
+    field.setAttribute('autocapitalize','none');
+    field.spellcheck=false;
+   }
+   mount();if(!activeProductForm120())read(false);return r;
+  };window.stock=stock;
   window.lpV41StockClick=click;window.lpV41SaveProduct=saveProduct;
   mount();
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
- window.lpStockConfirmedV79={read,saveProduct,duplicate,installRows,boot,open};
+const lpStockRealtimeSdk=(()=>{const module={exports:{}};const exports=module.exports;
+!function(e,t){"object"==typeof exports&&"object"==typeof module?module.exports=t():"function"==typeof define&&define.amd?define([],t):"object"==typeof exports?exports.supabase=t():e.supabase=t()}(self,(()=>(()=>{"use strict";var e={745:(e,t,s)=>{s.r(t),s.d(t,{AuthAdminApi:()=>Se,AuthApiError:()=>u,AuthClient:()=>Te,AuthError:()=>c,AuthImplicitGrantRedirectError:()=>m,AuthInvalidCredentialsError:()=>w,AuthInvalidJwtError:()=>j,AuthInvalidTokenResponseError:()=>y,AuthPKCEGrantCodeExchangeError:()=>_,AuthRetryableFetchError:()=>k,AuthSessionMissingError:()=>g,AuthUnknownError:()=>f,AuthWeakPasswordError:()=>T,CustomAuthError:()=>p,GoTrueAdminApi:()=>he,GoTrueClient:()=>ke,NavigatorLockAcquireTimeoutError:()=>pe,SIGN_OUT_SCOPES:()=>ce,isAuthApiError:()=>d,isAuthError:()=>h,isAuthImplicitGrantRedirectError:()=>b,isAuthRetryableFetchError:()=>S,isAuthSessionMissingError:()=>v,isAuthWeakPasswordError:()=>E,lockInternals:()=>de,navigatorLock:()=>ve,processLock:()=>we});const r="2.71.1",i=3e4,n={"X-Client-Info":`gotrue-js/${r}`},o="X-Supabase-Api-Version",a={"2024-01-01":{timestamp:Date.parse("2024-01-01T00:00:00.0Z"),name:"2024-01-01"}},l=/^([a-z0-9_-]{4})*($|[a-z0-9_-]{3}$|[a-z0-9_-]{2}$)$/i;class c extends Error{constructor(e,t,s){super(e),this.__isAuthError=!0,this.name="AuthError",this.status=t,this.code=s}}function h(e){return"object"==typeof e&&null!==e&&"__isAuthError"in e}class u extends c{constructor(e,t,s){super(e,t,s),this.name="AuthApiError",this.status=t,this.code=s}}function d(e){return h(e)&&"AuthApiError"===e.name}class f extends c{constructor(e,t){super(e),this.name="AuthUnknownError",this.originalError=t}}class p extends c{constructor(e,t,s,r){super(e,s,r),this.name=t,this.status=s}}class g extends p{constructor(){super("Auth session missing!","AuthSessionMissingError",400,void 0)}}function v(e){return h(e)&&"AuthSessionMissingError"===e.name}class y extends p{constructor(){super("Auth session or user missing","AuthInvalidTokenResponseError",500,void 0)}}class w extends p{constructor(e){super(e,"AuthInvalidCredentialsError",400,void 0)}}class m extends p{constructor(e,t=null){super(e,"AuthImplicitGrantRedirectError",500,void 0),this.details=null,this.details=t}toJSON(){return{name:this.name,message:this.message,status:this.status,details:this.details}}}function b(e){return h(e)&&"AuthImplicitGrantRedirectError"===e.name}class _ extends p{constructor(e,t=null){super(e,"AuthPKCEGrantCodeExchangeError",500,void 0),this.details=null,this.details=t}toJSON(){return{name:this.name,message:this.message,status:this.status,details:this.details}}}class k extends p{constructor(e,t){super(e,"AuthRetryableFetchError",t,void 0)}}function S(e){return h(e)&&"AuthRetryableFetchError"===e.name}class T extends p{constructor(e,t,s){super(e,"AuthWeakPasswordError",t,"weak_password"),this.reasons=s}}function E(e){return h(e)&&"AuthWeakPasswordError"===e.name}class j extends p{constructor(e){super(e,"AuthInvalidJwtError",400,"invalid_jwt")}}const O="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".split(""),P=" \t\n\r=".split(""),A=(()=>{const e=new Array(128);for(let t=0;t<e.length;t+=1)e[t]=-1;for(let t=0;t<P.length;t+=1)e[P[t].charCodeAt(0)]=-2;for(let t=0;t<O.length;t+=1)e[O[t].charCodeAt(0)]=t;return e})();function C(e,t,s){if(null!==e)for(t.queue=t.queue<<8|e,t.queuedBits+=8;t.queuedBits>=6;){const e=t.queue>>t.queuedBits-6&63;s(O[e]),t.queuedBits-=6}else if(t.queuedBits>0)for(t.queue=t.queue<<6-t.queuedBits,t.queuedBits=6;t.queuedBits>=6;){const e=t.queue>>t.queuedBits-6&63;s(O[e]),t.queuedBits-=6}}function $(e,t,s){const r=A[e];if(!(r>-1)){if(-2===r)return;throw new Error(`Invalid Base64-URL character "${String.fromCharCode(e)}"`)}for(t.queue=t.queue<<6|r,t.queuedBits+=6;t.queuedBits>=8;)s(t.queue>>t.queuedBits-8&255),t.queuedBits-=8}function x(e){const t=[],s=e=>{t.push(String.fromCodePoint(e))},r={utf8seq:0,codepoint:0},i={queue:0,queuedBits:0},n=e=>{!function(e,t,s){if(0===t.utf8seq){if(e<=127)return void s(e);for(let s=1;s<6;s+=1)if(!(e>>7-s&1)){t.utf8seq=s;break}if(2===t.utf8seq)t.codepoint=31&e;else if(3===t.utf8seq)t.codepoint=15&e;else{if(4!==t.utf8seq)throw new Error("Invalid UTF-8 sequence");t.codepoint=7&e}t.utf8seq-=1}else if(t.utf8seq>0){if(e<=127)throw new Error("Invalid UTF-8 sequence");t.codepoint=t.codepoint<<6|63&e,t.utf8seq-=1,0===t.utf8seq&&s(t.codepoint)}}(e,r,s)};for(let t=0;t<e.length;t+=1)$(e.charCodeAt(t),i,n);return t.join("")}function R(e,t){if(!(e<=127)){if(e<=2047)return t(192|e>>6),void t(128|63&e);if(e<=65535)return t(224|e>>12),t(128|e>>6&63),void t(128|63&e);if(e<=1114111)return t(240|e>>18),t(128|e>>12&63),t(128|e>>6&63),void t(128|63&e);throw new Error(`Unrecognized Unicode codepoint: ${e.toString(16)}`)}t(e)}function I(e){const t=[],s={queue:0,queuedBits:0},r=e=>{t.push(e)};for(let t=0;t<e.length;t+=1)$(e.charCodeAt(t),s,r);return new Uint8Array(t)}function U(e){const t=[],s={queue:0,queuedBits:0},r=e=>{t.push(e)};return e.forEach((e=>C(e,s,r))),C(null,s,r),t.join("")}const L=()=>"undefined"!=typeof window&&"undefined"!=typeof document,N={tested:!1,writable:!1},D=()=>{if(!L())return!1;try{if("object"!=typeof globalThis.localStorage)return!1}catch(e){return!1}if(N.tested)return N.writable;const e=`lswt-${Math.random()}${Math.random()}`;try{globalThis.localStorage.setItem(e,e),globalThis.localStorage.removeItem(e),N.tested=!0,N.writable=!0}catch(e){N.tested=!0,N.writable=!1}return N.writable},F=e=>{let t;return t=e||("undefined"==typeof fetch?(...e)=>Promise.resolve().then(s.bind(s,907)).then((({default:t})=>t(...e))):fetch),(...e)=>t(...e)},M=e=>"object"==typeof e&&null!==e&&"status"in e&&"ok"in e&&"json"in e&&"function"==typeof e.json,B=async(e,t,s)=>{await e.setItem(t,JSON.stringify(s))},q=async(e,t)=>{const s=await e.getItem(t);if(!s)return null;try{return JSON.parse(s)}catch(e){return s}},W=async(e,t)=>{await e.removeItem(t)};class H{constructor(){this.promise=new H.promiseConstructor(((e,t)=>{this.resolve=e,this.reject=t}))}}function K(e){const t=e.split(".");if(3!==t.length)throw new j("Invalid JWT structure");for(let e=0;e<t.length;e++)if(!l.test(t[e]))throw new j("JWT not in base64url format");return{header:JSON.parse(x(t[0])),payload:JSON.parse(x(t[1])),signature:I(t[2]),raw:{header:t[0],payload:t[1]}}}function z(e){return("0"+e.toString(16)).substr(-2)}async function J(e,t,s=!1){const r=function(){const e=new Uint32Array(56);if("undefined"==typeof crypto){const e="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~",t=e.length;let s="";for(let r=0;r<56;r++)s+=e.charAt(Math.floor(Math.random()*t));return s}return crypto.getRandomValues(e),Array.from(e,z).join("")}();let i=r;s&&(i+="/PASSWORD_RECOVERY"),await B(e,`${t}-code-verifier`,i);const n=await async function(e){if("undefined"==typeof crypto||void 0===crypto.subtle||"undefined"==typeof TextEncoder)return console.warn("WebCrypto API is not supported. Code challenge method will default to use plain instead of sha256."),e;const t=await async function(e){const t=(new TextEncoder).encode(e),s=await crypto.subtle.digest("SHA-256",t),r=new Uint8Array(s);return Array.from(r).map((e=>String.fromCharCode(e))).join("")}(e);return btoa(t).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}(r);return[n,r===n?"plain":"s256"]}H.promiseConstructor=Promise;const G=/^2[0-9]{3}-(0[1-9]|1[0-2])-(0[1-9]|1[0-9]|2[0-9]|3[0-1])$/i,V=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;function Y(e){if(!V.test(e))throw new Error("@supabase/auth-js: Expected parameter to be UUID but is not")}function Q(){return new Proxy({},{get:(e,t)=>{if("__isUserNotAvailableProxy"===t)return!0;if("symbol"==typeof t){const e=t.toString();if("Symbol(Symbol.toPrimitive)"===e||"Symbol(Symbol.toStringTag)"===e||"Symbol(util.inspect.custom)"===e)return}throw new Error(`@supabase/auth-js: client was created with userStorage option and there was no user stored in the user storage. Accessing the "${t}" property of the session object is not supported. Please use getUser() instead.`)},set:(e,t)=>{throw new Error(`@supabase/auth-js: client was created with userStorage option and there was no user stored in the user storage. Setting the "${t}" property of the session object is not supported. Please use getUser() to fetch a user object you can manipulate.`)},deleteProperty:(e,t)=>{throw new Error(`@supabase/auth-js: client was created with userStorage option and there was no user stored in the user storage. Deleting the "${t}" property of the session object is not supported. Please use getUser() to fetch a user object you can manipulate.`)}})}function X(e){return JSON.parse(JSON.stringify(e))}const Z=e=>e.msg||e.message||e.error_description||e.error||JSON.stringify(e),ee=[502,503,504];async function te(e){var t;if(!M(e))throw new k(Z(e),0);if(ee.includes(e.status))throw new k(Z(e),e.status);let s,r;try{s=await e.json()}catch(e){throw new f(Z(e),e)}const i=function(e){const t=e.headers.get(o);if(!t)return null;if(!t.match(G))return null;try{return new Date(`${t}T00:00:00.0Z`)}catch(e){return null}}(e);if(i&&i.getTime()>=a["2024-01-01"].timestamp&&"object"==typeof s&&s&&"string"==typeof s.code?r=s.code:"object"==typeof s&&s&&"string"==typeof s.error_code&&(r=s.error_code),r){if("weak_password"===r)throw new T(Z(s),e.status,(null===(t=s.weak_password)||void 0===t?void 0:t.reasons)||[]);if("session_not_found"===r)throw new g}else if("object"==typeof s&&s&&"object"==typeof s.weak_password&&s.weak_password&&Array.isArray(s.weak_password.reasons)&&s.weak_password.reasons.length&&s.weak_password.reasons.reduce(((e,t)=>e&&"string"==typeof t),!0))throw new T(Z(s),e.status,s.weak_password.reasons);throw new u(Z(s),e.status||500,r)}async function se(e,t,s,r){var i;const n=Object.assign({},null==r?void 0:r.headers);n[o]||(n[o]=a["2024-01-01"].name),(null==r?void 0:r.jwt)&&(n.Authorization=`Bearer ${r.jwt}`);const l=null!==(i=null==r?void 0:r.query)&&void 0!==i?i:{};(null==r?void 0:r.redirectTo)&&(l.redirect_to=r.redirectTo);const c=Object.keys(l).length?"?"+new URLSearchParams(l).toString():"",h=await async function(e,t,s,r,i,n){const o=((e,t,s,r)=>{const i={method:e,headers:(null==t?void 0:t.headers)||{}};return"GET"===e?i:(i.headers=Object.assign({"Content-Type":"application/json;charset=UTF-8"},null==t?void 0:t.headers),i.body=JSON.stringify(r),Object.assign(Object.assign({},i),s))})(t,r,{},n);let a;try{a=await e(s,Object.assign({},o))}catch(e){throw console.error(e),new k(Z(e),0)}if(a.ok||await te(a),null==r?void 0:r.noResolveJson)return a;try{return await a.json()}catch(e){await te(e)}}(e,t,s+c,{headers:n,noResolveJson:null==r?void 0:r.noResolveJson},0,null==r?void 0:r.body);return(null==r?void 0:r.xform)?null==r?void 0:r.xform(h):{data:Object.assign({},h),error:null}}function re(e){var t;let s=null;var r;return function(e){return e.access_token&&e.refresh_token&&e.expires_in}(e)&&(s=Object.assign({},e),e.expires_at||(s.expires_at=(r=e.expires_in,Math.round(Date.now()/1e3)+r))),{data:{session:s,user:null!==(t=e.user)&&void 0!==t?t:e},error:null}}function ie(e){const t=re(e);return!t.error&&e.weak_password&&"object"==typeof e.weak_password&&Array.isArray(e.weak_password.reasons)&&e.weak_password.reasons.length&&e.weak_password.message&&"string"==typeof e.weak_password.message&&e.weak_password.reasons.reduce(((e,t)=>e&&"string"==typeof t),!0)&&(t.data.weak_password=e.weak_password),t}function ne(e){var t;return{data:{user:null!==(t=e.user)&&void 0!==t?t:e},error:null}}function oe(e){return{data:e,error:null}}function ae(e){const{action_link:t,email_otp:s,hashed_token:r,redirect_to:i,verification_type:n}=e,o=function(e,t){var s={};for(var r in e)Object.prototype.hasOwnProperty.call(e,r)&&t.indexOf(r)<0&&(s[r]=e[r]);if(null!=e&&"function"==typeof Object.getOwnPropertySymbols){var i=0;for(r=Object.getOwnPropertySymbols(e);i<r.length;i++)t.indexOf(r[i])<0&&Object.prototype.propertyIsEnumerable.call(e,r[i])&&(s[r[i]]=e[r[i]])}return s}(e,["action_link","email_otp","hashed_token","redirect_to","verification_type"]);return{data:{properties:{action_link:t,email_otp:s,hashed_token:r,redirect_to:i,verification_type:n},user:Object.assign({},o)},error:null}}function le(e){return e}const ce=["global","local","others"];class he{constructor({url:e="",headers:t={},fetch:s}){this.url=e,this.headers=t,this.fetch=F(s),this.mfa={listFactors:this._listFactors.bind(this),deleteFactor:this._deleteFactor.bind(this)}}async signOut(e,t=ce[0]){if(ce.indexOf(t)<0)throw new Error(`@supabase/auth-js: Parameter scope must be one of ${ce.join(", ")}`);try{return await se(this.fetch,"POST",`${this.url}/logout?scope=${t}`,{headers:this.headers,jwt:e,noResolveJson:!0}),{data:null,error:null}}catch(e){if(h(e))return{data:null,error:e};throw e}}async inviteUserByEmail(e,t={}){try{return await se(this.fetch,"POST",`${this.url}/invite`,{body:{email:e,data:t.data},headers:this.headers,redirectTo:t.redirectTo,xform:ne})}catch(e){if(h(e))return{data:{user:null},error:e};throw e}}async generateLink(e){try{const{options:t}=e,s=function(e,t){var s={};for(var r in e)Object.prototype.hasOwnProperty.call(e,r)&&t.indexOf(r)<0&&(s[r]=e[r]);if(null!=e&&"function"==typeof Object.getOwnPropertySymbols){var i=0;for(r=Object.getOwnPropertySymbols(e);i<r.length;i++)t.indexOf(r[i])<0&&Object.prototype.propertyIsEnumerable.call(e,r[i])&&(s[r[i]]=e[r[i]])}return s}(e,["options"]),r=Object.assign(Object.assign({},s),t);return"newEmail"in s&&(r.new_email=null==s?void 0:s.newEmail,delete r.newEmail),await se(this.fetch,"POST",`${this.url}/admin/generate_link`,{body:r,headers:this.headers,xform:ae,redirectTo:null==t?void 0:t.redirectTo})}catch(e){if(h(e))return{data:{properties:null,user:null},error:e};throw e}}async createUser(e){try{return await se(this.fetch,"POST",`${this.url}/admin/users`,{body:e,headers:this.headers,xform:ne})}catch(e){if(h(e))return{data:{user:null},error:e};throw e}}async listUsers(e){var t,s,r,i,n,o,a;try{const l={nextPage:null,lastPage:0,total:0},c=await se(this.fetch,"GET",`${this.url}/admin/users`,{headers:this.headers,noResolveJson:!0,query:{page:null!==(s=null===(t=null==e?void 0:e.page)||void 0===t?void 0:t.toString())&&void 0!==s?s:"",per_page:null!==(i=null===(r=null==e?void 0:e.perPage)||void 0===r?void 0:r.toString())&&void 0!==i?i:""},xform:le});if(c.error)throw c.error;const h=await c.json(),u=null!==(n=c.headers.get("x-total-count"))&&void 0!==n?n:0,d=null!==(a=null===(o=c.headers.get("link"))||void 0===o?void 0:o.split(","))&&void 0!==a?a:[];return d.length>0&&(d.forEach((e=>{const t=parseInt(e.split(";")[0].split("=")[1].substring(0,1)),s=JSON.parse(e.split(";")[1].split("=")[1]);l[`${s}Page`]=t})),l.total=parseInt(u)),{data:Object.assign(Object.assign({},h),l),error:null}}catch(e){if(h(e))return{data:{users:[]},error:e};throw e}}async getUserById(e){Y(e);try{return await se(this.fetch,"GET",`${this.url}/admin/users/${e}`,{headers:this.headers,xform:ne})}catch(e){if(h(e))return{data:{user:null},error:e};throw e}}async updateUserById(e,t){Y(e);try{return await se(this.fetch,"PUT",`${this.url}/admin/users/${e}`,{body:t,headers:this.headers,xform:ne})}catch(e){if(h(e))return{data:{user:null},error:e};throw e}}async deleteUser(e,t=!1){Y(e);try{return await se(this.fetch,"DELETE",`${this.url}/admin/users/${e}`,{headers:this.headers,body:{should_soft_delete:t},xform:ne})}catch(e){if(h(e))return{data:{user:null},error:e};throw e}}async _listFactors(e){Y(e.userId);try{const{data:t,error:s}=await se(this.fetch,"GET",`${this.url}/admin/users/${e.userId}/factors`,{headers:this.headers,xform:e=>({data:{factors:e},error:null})});return{data:t,error:s}}catch(e){if(h(e))return{data:null,error:e};throw e}}async _deleteFactor(e){Y(e.userId),Y(e.id);try{return{data:await se(this.fetch,"DELETE",`${this.url}/admin/users/${e.userId}/factors/${e.id}`,{headers:this.headers}),error:null}}catch(e){if(h(e))return{data:null,error:e};throw e}}}function ue(e={}){return{getItem:t=>e[t]||null,setItem:(t,s)=>{e[t]=s},removeItem:t=>{delete e[t]}}}const de={debug:!!(globalThis&&D()&&globalThis.localStorage&&"true"===globalThis.localStorage.getItem("supabase.gotrue-js.locks.debug"))};class fe extends Error{constructor(e){super(e),this.isAcquireTimeout=!0}}class pe extends fe{}class ge extends fe{}async function ve(e,t,s){de.debug&&console.log("@supabase/gotrue-js: navigatorLock: acquire lock",e,t);const r=new globalThis.AbortController;return t>0&&setTimeout((()=>{r.abort(),de.debug&&console.log("@supabase/gotrue-js: navigatorLock acquire timed out",e)}),t),await Promise.resolve().then((()=>globalThis.navigator.locks.request(e,0===t?{mode:"exclusive",ifAvailable:!0}:{mode:"exclusive",signal:r.signal},(async r=>{if(!r){if(0===t)throw de.debug&&console.log("@supabase/gotrue-js: navigatorLock: not immediately available",e),new pe(`Acquiring an exclusive Navigator LockManager lock "${e}" immediately failed`);if(de.debug)try{const e=await globalThis.navigator.locks.query();console.log("@supabase/gotrue-js: Navigator LockManager state",JSON.stringify(e,null,"  "))}catch(e){console.warn("@supabase/gotrue-js: Error when querying Navigator LockManager state",e)}return console.warn("@supabase/gotrue-js: Navigator LockManager returned a null lock when using #request without ifAvailable set to true, it appears this browser is not following the LockManager spec https://developer.mozilla.org/en-US/docs/Web/API/LockManager/request"),await s()}de.debug&&console.log("@supabase/gotrue-js: navigatorLock: acquired",e,r.name);try{return await s()}finally{de.debug&&console.log("@supabase/gotrue-js: navigatorLock: released",e,r.name)}}))))}const ye={};async function we(e,t,s){var r;const i=null!==(r=ye[e])&&void 0!==r?r:Promise.resolve(),n=Promise.race([i.catch((()=>null)),t>=0?new Promise(((s,r)=>{setTimeout((()=>{r(new ge(`Acquring process lock with name "${e}" timed out`))}),t)})):null].filter((e=>e))).catch((e=>{if(e&&e.isAcquireTimeout)throw e;return null})).then((async()=>await s()));return ye[e]=n.catch((async e=>{if(e&&e.isAcquireTimeout)return await i,null;throw e})),await n}!function(){if("object"!=typeof globalThis)try{Object.defineProperty(Object.prototype,"__magic__",{get:function(){return this},configurable:!0}),__magic__.globalThis=__magic__,delete Object.prototype.__magic__}catch(e){"undefined"!=typeof self&&(self.globalThis=self)}}();const me={url:"http://localhost:9999",storageKey:"supabase.auth.token",autoRefreshToken:!0,persistSession:!0,detectSessionInUrl:!0,headers:n,flowType:"implicit",debug:!1,hasCustomAuthorizationHeader:!1};async function be(e,t,s){return await s()}const _e={};class ke{constructor(e){var t,s;this.userStorage=null,this.memoryStorage=null,this.stateChangeEmitters=new Map,this.autoRefreshTicker=null,this.visibilityChangedCallback=null,this.refreshingDeferred=null,this.initializePromise=null,this.detectSessionInUrl=!0,this.hasCustomAuthorizationHeader=!1,this.suppressGetSessionWarning=!1,this.lockAcquired=!1,this.pendingInLock=[],this.broadcastChannel=null,this.logger=console.log,this.instanceID=ke.nextInstanceID,ke.nextInstanceID+=1,this.instanceID>0&&L()&&console.warn("Multiple GoTrueClient instances detected in the same browser context. It is not an error, but this should be avoided as it may produce undefined behavior when used concurrently under the same storage key.");const r=Object.assign(Object.assign({},me),e);if(this.logDebugMessages=!!r.debug,"function"==typeof r.debug&&(this.logger=r.debug),this.persistSession=r.persistSession,this.storageKey=r.storageKey,this.autoRefreshToken=r.autoRefreshToken,this.admin=new he({url:r.url,headers:r.headers,fetch:r.fetch}),this.url=r.url,this.headers=r.headers,this.fetch=F(r.fetch),this.lock=r.lock||be,this.detectSessionInUrl=r.detectSessionInUrl,this.flowType=r.flowType,this.hasCustomAuthorizationHeader=r.hasCustomAuthorizationHeader,r.lock?this.lock=r.lock:L()&&(null===(t=null===globalThis||void 0===globalThis?void 0:globalThis.navigator)||void 0===t?void 0:t.locks)?this.lock=ve:this.lock=be,this.jwks||(this.jwks={keys:[]},this.jwks_cached_at=Number.MIN_SAFE_INTEGER),this.mfa={verify:this._verify.bind(this),enroll:this._enroll.bind(this),unenroll:this._unenroll.bind(this),challenge:this._challenge.bind(this),listFactors:this._listFactors.bind(this),challengeAndVerify:this._challengeAndVerify.bind(this),getAuthenticatorAssuranceLevel:this._getAuthenticatorAssuranceLevel.bind(this)},this.persistSession?(r.storage?this.storage=r.storage:D()?this.storage=globalThis.localStorage:(this.memoryStorage={},this.storage=ue(this.memoryStorage)),r.userStorage&&(this.userStorage=r.userStorage)):(this.memoryStorage={},this.storage=ue(this.memoryStorage)),L()&&globalThis.BroadcastChannel&&this.persistSession&&this.storageKey){try{this.broadcastChannel=new globalThis.BroadcastChannel(this.storageKey)}catch(e){console.error("Failed to create a new BroadcastChannel, multi-tab state changes will not be available",e)}null===(s=this.broadcastChannel)||void 0===s||s.addEventListener("message",(async e=>{this._debug("received broadcast notification from other tab or client",e),await this._notifyAllSubscribers(e.data.event,e.data.session,!1)}))}this.initialize()}get jwks(){var e,t;return null!==(t=null===(e=_e[this.storageKey])||void 0===e?void 0:e.jwks)&&void 0!==t?t:{keys:[]}}set jwks(e){_e[this.storageKey]=Object.assign(Object.assign({},_e[this.storageKey]),{jwks:e})}get jwks_cached_at(){var e,t;return null!==(t=null===(e=_e[this.storageKey])||void 0===e?void 0:e.cachedAt)&&void 0!==t?t:Number.MIN_SAFE_INTEGER}set jwks_cached_at(e){_e[this.storageKey]=Object.assign(Object.assign({},_e[this.storageKey]),{cachedAt:e})}_debug(...e){return this.logDebugMessages&&this.logger(`GoTrueClient@${this.instanceID} (${r}) ${(new Date).toISOString()}`,...e),this}async initialize(){return this.initializePromise||(this.initializePromise=(async()=>await this._acquireLock(-1,(async()=>await this._initialize())))()),await this.initializePromise}async _initialize(){var e;try{const t=function(e){const t={},s=new URL(e);if(s.hash&&"#"===s.hash[0])try{new URLSearchParams(s.hash.substring(1)).forEach(((e,s)=>{t[s]=e}))}catch(e){}return s.searchParams.forEach(((e,s)=>{t[s]=e})),t}(window.location.href);let s="none";if(this._isImplicitGrantCallback(t)?s="implicit":await this._isPKCECallback(t)&&(s="pkce"),L()&&this.detectSessionInUrl&&"none"!==s){const{data:r,error:i}=await this._getSessionFromURL(t,s);if(i){if(this._debug("#_initialize()","error detecting session from URL",i),b(i)){const t=null===(e=i.details)||void 0===e?void 0:e.code;if("identity_already_exists"===t||"identity_not_found"===t||"single_identity_not_deletable"===t)return{error:i}}return await this._removeSession(),{error:i}}const{session:n,redirectType:o}=r;return this._debug("#_initialize()","detected session in URL",n,"redirect type",o),await this._saveSession(n),setTimeout((async()=>{"recovery"===o?await this._notifyAllSubscribers("PASSWORD_RECOVERY",n):await this._notifyAllSubscribers("SIGNED_IN",n)}),0),{error:null}}return await this._recoverAndRefresh(),{error:null}}catch(e){return h(e)?{error:e}:{error:new f("Unexpected error during initialization",e)}}finally{await this._handleVisibilityChange(),this._debug("#_initialize()","end")}}async signInAnonymously(e){var t,s,r;try{const i=await se(this.fetch,"POST",`${this.url}/signup`,{headers:this.headers,body:{data:null!==(s=null===(t=null==e?void 0:e.options)||void 0===t?void 0:t.data)&&void 0!==s?s:{},gotrue_meta_security:{captcha_token:null===(r=null==e?void 0:e.options)||void 0===r?void 0:r.captchaToken}},xform:re}),{data:n,error:o}=i;if(o||!n)return{data:{user:null,session:null},error:o};const a=n.session,l=n.user;return n.session&&(await this._saveSession(n.session),await this._notifyAllSubscribers("SIGNED_IN",a)),{data:{user:l,session:a},error:null}}catch(e){if(h(e))return{data:{user:null,session:null},error:e};throw e}}async signUp(e){var t,s,r;try{let i;if("email"in e){const{email:s,password:r,options:n}=e;let o=null,a=null;"pkce"===this.flowType&&([o,a]=await J(this.storage,this.storageKey)),i=await se(this.fetch,"POST",`${this.url}/signup`,{headers:this.headers,redirectTo:null==n?void 0:n.emailRedirectTo,body:{email:s,password:r,data:null!==(t=null==n?void 0:n.data)&&void 0!==t?t:{},gotrue_meta_security:{captcha_token:null==n?void 0:n.captchaToken},code_challenge:o,code_challenge_method:a},xform:re})}else{if(!("phone"in e))throw new w("You must provide either an email or phone number and a password");{const{phone:t,password:n,options:o}=e;i=await se(this.fetch,"POST",`${this.url}/signup`,{headers:this.headers,body:{phone:t,password:n,data:null!==(s=null==o?void 0:o.data)&&void 0!==s?s:{},channel:null!==(r=null==o?void 0:o.channel)&&void 0!==r?r:"sms",gotrue_meta_security:{captcha_token:null==o?void 0:o.captchaToken}},xform:re})}}const{data:n,error:o}=i;if(o||!n)return{data:{user:null,session:null},error:o};const a=n.session,l=n.user;return n.session&&(await this._saveSession(n.session),await this._notifyAllSubscribers("SIGNED_IN",a)),{data:{user:l,session:a},error:null}}catch(e){if(h(e))return{data:{user:null,session:null},error:e};throw e}}async signInWithPassword(e){try{let t;if("email"in e){const{email:s,password:r,options:i}=e;t=await se(this.fetch,"POST",`${this.url}/token?grant_type=password`,{headers:this.headers,body:{email:s,password:r,gotrue_meta_security:{captcha_token:null==i?void 0:i.captchaToken}},xform:ie})}else{if(!("phone"in e))throw new w("You must provide either an email or phone number and a password");{const{phone:s,password:r,options:i}=e;t=await se(this.fetch,"POST",`${this.url}/token?grant_type=password`,{headers:this.headers,body:{phone:s,password:r,gotrue_meta_security:{captcha_token:null==i?void 0:i.captchaToken}},xform:ie})}}const{data:s,error:r}=t;return r?{data:{user:null,session:null},error:r}:s&&s.session&&s.user?(s.session&&(await this._saveSession(s.session),await this._notifyAllSubscribers("SIGNED_IN",s.session)),{data:Object.assign({user:s.user,session:s.session},s.weak_password?{weakPassword:s.weak_password}:null),error:r}):{data:{user:null,session:null},error:new y}}catch(e){if(h(e))return{data:{user:null,session:null},error:e};throw e}}async signInWithOAuth(e){var t,s,r,i;return await this._handleProviderSignIn(e.provider,{redirectTo:null===(t=e.options)||void 0===t?void 0:t.redirectTo,scopes:null===(s=e.options)||void 0===s?void 0:s.scopes,queryParams:null===(r=e.options)||void 0===r?void 0:r.queryParams,skipBrowserRedirect:null===(i=e.options)||void 0===i?void 0:i.skipBrowserRedirect})}async exchangeCodeForSession(e){return await this.initializePromise,this._acquireLock(-1,(async()=>this._exchangeCodeForSession(e)))}async signInWithWeb3(e){const{chain:t}=e;if("solana"===t)return await this.signInWithSolana(e);throw new Error(`@supabase/auth-js: Unsupported chain "${t}"`)}async signInWithSolana(e){var t,s,r,i,n,o,a,l,c,u,d,f;let p,g;if("message"in e)p=e.message,g=e.signature;else{const{chain:h,wallet:d,statement:f,options:v}=e;let y;if(L())if("object"==typeof d)y=d;else{const e=window;if(!("solana"in e)||"object"!=typeof e.solana||!("signIn"in e.solana&&"function"==typeof e.solana.signIn||"signMessage"in e.solana&&"function"==typeof e.solana.signMessage))throw new Error("@supabase/auth-js: No compatible Solana wallet interface on the window object (window.solana) detected. Make sure the user already has a wallet installed and connected for this app. Prefer passing the wallet interface object directly to signInWithWeb3({ chain: 'solana', wallet: resolvedUserWallet }) instead.");y=e.solana}else{if("object"!=typeof d||!(null==v?void 0:v.url))throw new Error("@supabase/auth-js: Both wallet and url must be specified in non-browser environments.");y=d}const w=new URL(null!==(t=null==v?void 0:v.url)&&void 0!==t?t:window.location.href);if("signIn"in y&&y.signIn){const e=await y.signIn(Object.assign(Object.assign(Object.assign({issuedAt:(new Date).toISOString()},null==v?void 0:v.signInWithSolana),{version:"1",domain:w.host,uri:w.href}),f?{statement:f}:null));let t;if(Array.isArray(e)&&e[0]&&"object"==typeof e[0])t=e[0];else{if(!(e&&"object"==typeof e&&"signedMessage"in e&&"signature"in e))throw new Error("@supabase/auth-js: Wallet method signIn() returned unrecognized value");t=e}if(!("signedMessage"in t&&"signature"in t&&("string"==typeof t.signedMessage||t.signedMessage instanceof Uint8Array)&&t.signature instanceof Uint8Array))throw new Error("@supabase/auth-js: Wallet method signIn() API returned object without signedMessage and signature fields");p="string"==typeof t.signedMessage?t.signedMessage:(new TextDecoder).decode(t.signedMessage),g=t.signature}else{if(!("signMessage"in y&&"function"==typeof y.signMessage&&"publicKey"in y&&"object"==typeof y&&y.publicKey&&"toBase58"in y.publicKey&&"function"==typeof y.publicKey.toBase58))throw new Error("@supabase/auth-js: Wallet does not have a compatible signMessage() and publicKey.toBase58() API");p=[`${w.host} wants you to sign in with your Solana account:`,y.publicKey.toBase58(),...f?["",f,""]:[""],"Version: 1",`URI: ${w.href}`,`Issued At: ${null!==(r=null===(s=null==v?void 0:v.signInWithSolana)||void 0===s?void 0:s.issuedAt)&&void 0!==r?r:(new Date).toISOString()}`,...(null===(i=null==v?void 0:v.signInWithSolana)||void 0===i?void 0:i.notBefore)?[`Not Before: ${v.signInWithSolana.notBefore}`]:[],...(null===(n=null==v?void 0:v.signInWithSolana)||void 0===n?void 0:n.expirationTime)?[`Expiration Time: ${v.signInWithSolana.expirationTime}`]:[],...(null===(o=null==v?void 0:v.signInWithSolana)||void 0===o?void 0:o.chainId)?[`Chain ID: ${v.signInWithSolana.chainId}`]:[],...(null===(a=null==v?void 0:v.signInWithSolana)||void 0===a?void 0:a.nonce)?[`Nonce: ${v.signInWithSolana.nonce}`]:[],...(null===(l=null==v?void 0:v.signInWithSolana)||void 0===l?void 0:l.requestId)?[`Request ID: ${v.signInWithSolana.requestId}`]:[],...(null===(u=null===(c=null==v?void 0:v.signInWithSolana)||void 0===c?void 0:c.resources)||void 0===u?void 0:u.length)?["Resources",...v.signInWithSolana.resources.map((e=>`- ${e}`))]:[]].join("\n");const e=await y.signMessage((new TextEncoder).encode(p),"utf8");if(!(e&&e instanceof Uint8Array))throw new Error("@supabase/auth-js: Wallet signMessage() API returned an recognized value");g=e}}try{const{data:t,error:s}=await se(this.fetch,"POST",`${this.url}/token?grant_type=web3`,{headers:this.headers,body:Object.assign({chain:"solana",message:p,signature:U(g)},(null===(d=e.options)||void 0===d?void 0:d.captchaToken)?{gotrue_meta_security:{captcha_token:null===(f=e.options)||void 0===f?void 0:f.captchaToken}}:null),xform:re});if(s)throw s;return t&&t.session&&t.user?(t.session&&(await this._saveSession(t.session),await this._notifyAllSubscribers("SIGNED_IN",t.session)),{data:Object.assign({},t),error:s}):{data:{user:null,session:null},error:new y}}catch(e){if(h(e))return{data:{user:null,session:null},error:e};throw e}}async _exchangeCodeForSession(e){const t=await q(this.storage,`${this.storageKey}-code-verifier`),[s,r]=(null!=t?t:"").split("/");try{const{data:t,error:i}=await se(this.fetch,"POST",`${this.url}/token?grant_type=pkce`,{headers:this.headers,body:{auth_code:e,code_verifier:s},xform:re});if(await W(this.storage,`${this.storageKey}-code-verifier`),i)throw i;return t&&t.session&&t.user?(t.session&&(await this._saveSession(t.session),await this._notifyAllSubscribers("SIGNED_IN",t.session)),{data:Object.assign(Object.assign({},t),{redirectType:null!=r?r:null}),error:i}):{data:{user:null,session:null,redirectType:null},error:new y}}catch(e){if(h(e))return{data:{user:null,session:null,redirectType:null},error:e};throw e}}async signInWithIdToken(e){try{const{options:t,provider:s,token:r,access_token:i,nonce:n}=e,o=await se(this.fetch,"POST",`${this.url}/token?grant_type=id_token`,{headers:this.headers,body:{provider:s,id_token:r,access_token:i,nonce:n,gotrue_meta_security:{captcha_token:null==t?void 0:t.captchaToken}},xform:re}),{data:a,error:l}=o;return l?{data:{user:null,session:null},error:l}:a&&a.session&&a.user?(a.session&&(await this._saveSession(a.session),await this._notifyAllSubscribers("SIGNED_IN",a.session)),{data:a,error:l}):{data:{user:null,session:null},error:new y}}catch(e){if(h(e))return{data:{user:null,session:null},error:e};throw e}}async signInWithOtp(e){var t,s,r,i,n;try{if("email"in e){const{email:r,options:i}=e;let n=null,o=null;"pkce"===this.flowType&&([n,o]=await J(this.storage,this.storageKey));const{error:a}=await se(this.fetch,"POST",`${this.url}/otp`,{headers:this.headers,body:{email:r,data:null!==(t=null==i?void 0:i.data)&&void 0!==t?t:{},create_user:null===(s=null==i?void 0:i.shouldCreateUser)||void 0===s||s,gotrue_meta_security:{captcha_token:null==i?void 0:i.captchaToken},code_challenge:n,code_challenge_method:o},redirectTo:null==i?void 0:i.emailRedirectTo});return{data:{user:null,session:null},error:a}}if("phone"in e){const{phone:t,options:s}=e,{data:o,error:a}=await se(this.fetch,"POST",`${this.url}/otp`,{headers:this.headers,body:{phone:t,data:null!==(r=null==s?void 0:s.data)&&void 0!==r?r:{},create_user:null===(i=null==s?void 0:s.shouldCreateUser)||void 0===i||i,gotrue_meta_security:{captcha_token:null==s?void 0:s.captchaToken},channel:null!==(n=null==s?void 0:s.channel)&&void 0!==n?n:"sms"}});return{data:{user:null,session:null,messageId:null==o?void 0:o.message_id},error:a}}throw new w("You must provide either an email or phone number.")}catch(e){if(h(e))return{data:{user:null,session:null},error:e};throw e}}async verifyOtp(e){var t,s;try{let r,i;"options"in e&&(r=null===(t=e.options)||void 0===t?void 0:t.redirectTo,i=null===(s=e.options)||void 0===s?void 0:s.captchaToken);const{data:n,error:o}=await se(this.fetch,"POST",`${this.url}/verify`,{headers:this.headers,body:Object.assign(Object.assign({},e),{gotrue_meta_security:{captcha_token:i}}),redirectTo:r,xform:re});if(o)throw o;if(!n)throw new Error("An error occurred on token verification.");const a=n.session,l=n.user;return(null==a?void 0:a.access_token)&&(await this._saveSession(a),await this._notifyAllSubscribers("recovery"==e.type?"PASSWORD_RECOVERY":"SIGNED_IN",a)),{data:{user:l,session:a},error:null}}catch(e){if(h(e))return{data:{user:null,session:null},error:e};throw e}}async signInWithSSO(e){var t,s,r;try{let i=null,n=null;return"pkce"===this.flowType&&([i,n]=await J(this.storage,this.storageKey)),await se(this.fetch,"POST",`${this.url}/sso`,{body:Object.assign(Object.assign(Object.assign(Object.assign(Object.assign({},"providerId"in e?{provider_id:e.providerId}:null),"domain"in e?{domain:e.domain}:null),{redirect_to:null!==(s=null===(t=e.options)||void 0===t?void 0:t.redirectTo)&&void 0!==s?s:void 0}),(null===(r=null==e?void 0:e.options)||void 0===r?void 0:r.captchaToken)?{gotrue_meta_security:{captcha_token:e.options.captchaToken}}:null),{skip_http_redirect:!0,code_challenge:i,code_challenge_method:n}),headers:this.headers,xform:oe})}catch(e){if(h(e))return{data:null,error:e};throw e}}async reauthenticate(){return await this.initializePromise,await this._acquireLock(-1,(async()=>await this._reauthenticate()))}async _reauthenticate(){try{return await this._useSession((async e=>{const{data:{session:t},error:s}=e;if(s)throw s;if(!t)throw new g;const{error:r}=await se(this.fetch,"GET",`${this.url}/reauthenticate`,{headers:this.headers,jwt:t.access_token});return{data:{user:null,session:null},error:r}}))}catch(e){if(h(e))return{data:{user:null,session:null},error:e};throw e}}async resend(e){try{const t=`${this.url}/resend`;if("email"in e){const{email:s,type:r,options:i}=e,{error:n}=await se(this.fetch,"POST",t,{headers:this.headers,body:{email:s,type:r,gotrue_meta_security:{captcha_token:null==i?void 0:i.captchaToken}},redirectTo:null==i?void 0:i.emailRedirectTo});return{data:{user:null,session:null},error:n}}if("phone"in e){const{phone:s,type:r,options:i}=e,{data:n,error:o}=await se(this.fetch,"POST",t,{headers:this.headers,body:{phone:s,type:r,gotrue_meta_security:{captcha_token:null==i?void 0:i.captchaToken}}});return{data:{user:null,session:null,messageId:null==n?void 0:n.message_id},error:o}}throw new w("You must provide either an email or phone number and a type")}catch(e){if(h(e))return{data:{user:null,session:null},error:e};throw e}}async getSession(){return await this.initializePromise,await this._acquireLock(-1,(async()=>this._useSession((async e=>e))))}async _acquireLock(e,t){this._debug("#_acquireLock","begin",e);try{if(this.lockAcquired){const e=this.pendingInLock.length?this.pendingInLock[this.pendingInLock.length-1]:Promise.resolve(),s=(async()=>(await e,await t()))();return this.pendingInLock.push((async()=>{try{await s}catch(e){}})()),s}return await this.lock(`lock:${this.storageKey}`,e,(async()=>{this._debug("#_acquireLock","lock acquired for storage key",this.storageKey);try{this.lockAcquired=!0;const e=t();for(this.pendingInLock.push((async()=>{try{await e}catch(e){}})()),await e;this.pendingInLock.length;){const e=[...this.pendingInLock];await Promise.all(e),this.pendingInLock.splice(0,e.length)}return await e}finally{this._debug("#_acquireLock","lock released for storage key",this.storageKey),this.lockAcquired=!1}}))}finally{this._debug("#_acquireLock","end")}}async _useSession(e){this._debug("#_useSession","begin");try{const t=await this.__loadSession();return await e(t)}finally{this._debug("#_useSession","end")}}async __loadSession(){this._debug("#__loadSession()","begin"),this.lockAcquired||this._debug("#__loadSession()","used outside of an acquired lock!",(new Error).stack);try{let e=null;const t=await q(this.storage,this.storageKey);if(this._debug("#getSession()","session from storage",t),null!==t&&(this._isValidSession(t)?e=t:(this._debug("#getSession()","session from storage is not valid"),await this._removeSession())),!e)return{data:{session:null},error:null};const s=!!e.expires_at&&1e3*e.expires_at-Date.now()<9e4;if(this._debug("#__loadSession()",`session has${s?"":" not"} expired`,"expires_at",e.expires_at),!s){if(this.userStorage){const t=await q(this.userStorage,this.storageKey+"-user");(null==t?void 0:t.user)?e.user=t.user:e.user=Q()}if(this.storage.isServer&&e.user){let t=this.suppressGetSessionWarning;e=new Proxy(e,{get:(e,s,r)=>(t||"user"!==s||(console.warn("Using the user object as returned from supabase.auth.getSession() or from some supabase.auth.onAuthStateChange() events could be insecure! This value comes directly from the storage medium (usually cookies on the server) and may not be authentic. Use supabase.auth.getUser() instead which authenticates the data by contacting the Supabase Auth server."),t=!0,this.suppressGetSessionWarning=!0),Reflect.get(e,s,r))})}return{data:{session:e},error:null}}const{session:r,error:i}=await this._callRefreshToken(e.refresh_token);return i?{data:{session:null},error:i}:{data:{session:r},error:null}}finally{this._debug("#__loadSession()","end")}}async getUser(e){return e?await this._getUser(e):(await this.initializePromise,await this._acquireLock(-1,(async()=>await this._getUser())))}async _getUser(e){try{return e?await se(this.fetch,"GET",`${this.url}/user`,{headers:this.headers,jwt:e,xform:ne}):await this._useSession((async e=>{var t,s,r;const{data:i,error:n}=e;if(n)throw n;return(null===(t=i.session)||void 0===t?void 0:t.access_token)||this.hasCustomAuthorizationHeader?await se(this.fetch,"GET",`${this.url}/user`,{headers:this.headers,jwt:null!==(r=null===(s=i.session)||void 0===s?void 0:s.access_token)&&void 0!==r?r:void 0,xform:ne}):{data:{user:null},error:new g}}))}catch(e){if(h(e))return v(e)&&(await this._removeSession(),await W(this.storage,`${this.storageKey}-code-verifier`)),{data:{user:null},error:e};throw e}}async updateUser(e,t={}){return await this.initializePromise,await this._acquireLock(-1,(async()=>await this._updateUser(e,t)))}async _updateUser(e,t={}){try{return await this._useSession((async s=>{const{data:r,error:i}=s;if(i)throw i;if(!r.session)throw new g;const n=r.session;let o=null,a=null;"pkce"===this.flowType&&null!=e.email&&([o,a]=await J(this.storage,this.storageKey));const{data:l,error:c}=await se(this.fetch,"PUT",`${this.url}/user`,{headers:this.headers,redirectTo:null==t?void 0:t.emailRedirectTo,body:Object.assign(Object.assign({},e),{code_challenge:o,code_challenge_method:a}),jwt:n.access_token,xform:ne});if(c)throw c;return n.user=l.user,await this._saveSession(n),await this._notifyAllSubscribers("USER_UPDATED",n),{data:{user:n.user},error:null}}))}catch(e){if(h(e))return{data:{user:null},error:e};throw e}}async setSession(e){return await this.initializePromise,await this._acquireLock(-1,(async()=>await this._setSession(e)))}async _setSession(e){try{if(!e.access_token||!e.refresh_token)throw new g;const t=Date.now()/1e3;let s=t,r=!0,i=null;const{payload:n}=K(e.access_token);if(n.exp&&(s=n.exp,r=s<=t),r){const{session:t,error:s}=await this._callRefreshToken(e.refresh_token);if(s)return{data:{user:null,session:null},error:s};if(!t)return{data:{user:null,session:null},error:null};i=t}else{const{data:r,error:n}=await this._getUser(e.access_token);if(n)throw n;i={access_token:e.access_token,refresh_token:e.refresh_token,user:r.user,token_type:"bearer",expires_in:s-t,expires_at:s},await this._saveSession(i),await this._notifyAllSubscribers("SIGNED_IN",i)}return{data:{user:i.user,session:i},error:null}}catch(e){if(h(e))return{data:{session:null,user:null},error:e};throw e}}async refreshSession(e){return await this.initializePromise,await this._acquireLock(-1,(async()=>await this._refreshSession(e)))}async _refreshSession(e){try{return await this._useSession((async t=>{var s;if(!e){const{data:r,error:i}=t;if(i)throw i;e=null!==(s=r.session)&&void 0!==s?s:void 0}if(!(null==e?void 0:e.refresh_token))throw new g;const{session:r,error:i}=await this._callRefreshToken(e.refresh_token);return i?{data:{user:null,session:null},error:i}:r?{data:{user:r.user,session:r},error:null}:{data:{user:null,session:null},error:null}}))}catch(e){if(h(e))return{data:{user:null,session:null},error:e};throw e}}async _getSessionFromURL(e,t){try{if(!L())throw new m("No browser detected.");if(e.error||e.error_description||e.error_code)throw new m(e.error_description||"Error in URL with unspecified error_description",{error:e.error||"unspecified_error",code:e.error_code||"unspecified_code"});switch(t){case"implicit":if("pkce"===this.flowType)throw new _("Not a valid PKCE flow url.");break;case"pkce":if("implicit"===this.flowType)throw new m("Not a valid implicit grant flow url.")}if("pkce"===t){if(this._debug("#_initialize()","begin","is PKCE flow",!0),!e.code)throw new _("No code detected.");const{data:t,error:s}=await this._exchangeCodeForSession(e.code);if(s)throw s;const r=new URL(window.location.href);return r.searchParams.delete("code"),window.history.replaceState(window.history.state,"",r.toString()),{data:{session:t.session,redirectType:null},error:null}}const{provider_token:s,provider_refresh_token:r,access_token:n,refresh_token:o,expires_in:a,expires_at:l,token_type:c}=e;if(!(n&&a&&o&&c))throw new m("No session defined in URL");const h=Math.round(Date.now()/1e3),u=parseInt(a);let d=h+u;l&&(d=parseInt(l));const f=d-h;1e3*f<=i&&console.warn(`@supabase/gotrue-js: Session as retrieved from URL expires in ${f}s, should have been closer to ${u}s`);const p=d-u;h-p>=120?console.warn("@supabase/gotrue-js: Session as retrieved from URL was issued over 120s ago, URL could be stale",p,d,h):h-p<0&&console.warn("@supabase/gotrue-js: Session as retrieved from URL was issued in the future? Check the device clock for skew",p,d,h);const{data:g,error:v}=await this._getUser(n);if(v)throw v;const y={provider_token:s,provider_refresh_token:r,access_token:n,expires_in:u,expires_at:d,refresh_token:o,token_type:c,user:g.user};return window.location.hash="",this._debug("#_getSessionFromURL()","clearing window.location.hash"),{data:{session:y,redirectType:e.type},error:null}}catch(e){if(h(e))return{data:{session:null,redirectType:null},error:e};throw e}}_isImplicitGrantCallback(e){return Boolean(e.access_token||e.error_description)}async _isPKCECallback(e){const t=await q(this.storage,`${this.storageKey}-code-verifier`);return!(!e.code||!t)}async signOut(e={scope:"global"}){return await this.initializePromise,await this._acquireLock(-1,(async()=>await this._signOut(e)))}async _signOut({scope:e}={scope:"global"}){return await this._useSession((async t=>{var s;const{data:r,error:i}=t;if(i)return{error:i};const n=null===(s=r.session)||void 0===s?void 0:s.access_token;if(n){const{error:t}=await this.admin.signOut(n,e);if(t&&(!d(t)||404!==t.status&&401!==t.status&&403!==t.status))return{error:t}}return"others"!==e&&(await this._removeSession(),await W(this.storage,`${this.storageKey}-code-verifier`)),{error:null}}))}onAuthStateChange(e){const t="xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,(function(e){const t=16*Math.random()|0;return("x"==e?t:3&t|8).toString(16)})),s={id:t,callback:e,unsubscribe:()=>{this._debug("#unsubscribe()","state change callback with id removed",t),this.stateChangeEmitters.delete(t)}};return this._debug("#onAuthStateChange()","registered callback with id",t),this.stateChangeEmitters.set(t,s),(async()=>{await this.initializePromise,await this._acquireLock(-1,(async()=>{this._emitInitialSession(t)}))})(),{data:{subscription:s}}}async _emitInitialSession(e){return await this._useSession((async t=>{var s,r;try{const{data:{session:r},error:i}=t;if(i)throw i;await(null===(s=this.stateChangeEmitters.get(e))||void 0===s?void 0:s.callback("INITIAL_SESSION",r)),this._debug("INITIAL_SESSION","callback id",e,"session",r)}catch(t){await(null===(r=this.stateChangeEmitters.get(e))||void 0===r?void 0:r.callback("INITIAL_SESSION",null)),this._debug("INITIAL_SESSION","callback id",e,"error",t),console.error(t)}}))}async resetPasswordForEmail(e,t={}){let s=null,r=null;"pkce"===this.flowType&&([s,r]=await J(this.storage,this.storageKey,!0));try{return await se(this.fetch,"POST",`${this.url}/recover`,{body:{email:e,code_challenge:s,code_challenge_method:r,gotrue_meta_security:{captcha_token:t.captchaToken}},headers:this.headers,redirectTo:t.redirectTo})}catch(e){if(h(e))return{data:null,error:e};throw e}}async getUserIdentities(){var e;try{const{data:t,error:s}=await this.getUser();if(s)throw s;return{data:{identities:null!==(e=t.user.identities)&&void 0!==e?e:[]},error:null}}catch(e){if(h(e))return{data:null,error:e};throw e}}async linkIdentity(e){var t;try{const{data:s,error:r}=await this._useSession((async t=>{var s,r,i,n,o;const{data:a,error:l}=t;if(l)throw l;const c=await this._getUrlForProvider(`${this.url}/user/identities/authorize`,e.provider,{redirectTo:null===(s=e.options)||void 0===s?void 0:s.redirectTo,scopes:null===(r=e.options)||void 0===r?void 0:r.scopes,queryParams:null===(i=e.options)||void 0===i?void 0:i.queryParams,skipBrowserRedirect:!0});return await se(this.fetch,"GET",c,{headers:this.headers,jwt:null!==(o=null===(n=a.session)||void 0===n?void 0:n.access_token)&&void 0!==o?o:void 0})}));if(r)throw r;return L()&&!(null===(t=e.options)||void 0===t?void 0:t.skipBrowserRedirect)&&window.location.assign(null==s?void 0:s.url),{data:{provider:e.provider,url:null==s?void 0:s.url},error:null}}catch(t){if(h(t))return{data:{provider:e.provider,url:null},error:t};throw t}}async unlinkIdentity(e){try{return await this._useSession((async t=>{var s,r;const{data:i,error:n}=t;if(n)throw n;return await se(this.fetch,"DELETE",`${this.url}/user/identities/${e.identity_id}`,{headers:this.headers,jwt:null!==(r=null===(s=i.session)||void 0===s?void 0:s.access_token)&&void 0!==r?r:void 0})}))}catch(e){if(h(e))return{data:null,error:e};throw e}}async _refreshAccessToken(e){const t=`#_refreshAccessToken(${e.substring(0,5)}...)`;this._debug(t,"begin");try{const n=Date.now();return await(s=async s=>(s>0&&await async function(e){return await new Promise((t=>{setTimeout((()=>t(null)),e)}))}(200*Math.pow(2,s-1)),this._debug(t,"refreshing attempt",s),await se(this.fetch,"POST",`${this.url}/token?grant_type=refresh_token`,{body:{refresh_token:e},headers:this.headers,xform:re})),r=(e,t)=>{const s=200*Math.pow(2,e);return t&&S(t)&&Date.now()+s-n<i},new Promise(((e,t)=>{(async()=>{for(let i=0;i<1/0;i++)try{const t=await s(i);if(!r(i,null))return void e(t)}catch(e){if(!r(i,e))return void t(e)}})()})))}catch(e){if(this._debug(t,"error",e),h(e))return{data:{session:null,user:null},error:e};throw e}finally{this._debug(t,"end")}var s,r}_isValidSession(e){return"object"==typeof e&&null!==e&&"access_token"in e&&"refresh_token"in e&&"expires_at"in e}async _handleProviderSignIn(e,t){const s=await this._getUrlForProvider(`${this.url}/authorize`,e,{redirectTo:t.redirectTo,scopes:t.scopes,queryParams:t.queryParams});return this._debug("#_handleProviderSignIn()","provider",e,"options",t,"url",s),L()&&!t.skipBrowserRedirect&&window.location.assign(s),{data:{provider:e,url:s},error:null}}async _recoverAndRefresh(){var e,t;const s="#_recoverAndRefresh()";this._debug(s,"begin");try{const r=await q(this.storage,this.storageKey);if(r&&this.userStorage){let t=await q(this.userStorage,this.storageKey+"-user");this.storage.isServer||!Object.is(this.storage,this.userStorage)||t||(t={user:r.user},await B(this.userStorage,this.storageKey+"-user",t)),r.user=null!==(e=null==t?void 0:t.user)&&void 0!==e?e:Q()}else if(r&&!r.user&&!r.user){const e=await q(this.storage,this.storageKey+"-user");e&&(null==e?void 0:e.user)?(r.user=e.user,await W(this.storage,this.storageKey+"-user"),await B(this.storage,this.storageKey,r)):r.user=Q()}if(this._debug(s,"session from storage",r),!this._isValidSession(r))return this._debug(s,"session is not valid"),void(null!==r&&await this._removeSession());const i=1e3*(null!==(t=r.expires_at)&&void 0!==t?t:1/0)-Date.now()<9e4;if(this._debug(s,`session has${i?"":" not"} expired with margin of 90000s`),i){if(this.autoRefreshToken&&r.refresh_token){const{error:e}=await this._callRefreshToken(r.refresh_token);e&&(console.error(e),S(e)||(this._debug(s,"refresh failed with a non-retryable error, removing the session",e),await this._removeSession()))}}else if(r.user&&!0===r.user.__isUserNotAvailableProxy)try{const{data:e,error:t}=await this._getUser(r.access_token);!t&&(null==e?void 0:e.user)?(r.user=e.user,await this._saveSession(r),await this._notifyAllSubscribers("SIGNED_IN",r)):this._debug(s,"could not get user data, skipping SIGNED_IN notification")}catch(e){console.error("Error getting user data:",e),this._debug(s,"error getting user data, skipping SIGNED_IN notification",e)}else await this._notifyAllSubscribers("SIGNED_IN",r)}catch(e){return this._debug(s,"error",e),void console.error(e)}finally{this._debug(s,"end")}}async _callRefreshToken(e){var t,s;if(!e)throw new g;if(this.refreshingDeferred)return this.refreshingDeferred.promise;const r=`#_callRefreshToken(${e.substring(0,5)}...)`;this._debug(r,"begin");try{this.refreshingDeferred=new H;const{data:t,error:s}=await this._refreshAccessToken(e);if(s)throw s;if(!t.session)throw new g;await this._saveSession(t.session),await this._notifyAllSubscribers("TOKEN_REFRESHED",t.session);const r={session:t.session,error:null};return this.refreshingDeferred.resolve(r),r}catch(e){if(this._debug(r,"error",e),h(e)){const s={session:null,error:e};return S(e)||await this._removeSession(),null===(t=this.refreshingDeferred)||void 0===t||t.resolve(s),s}throw null===(s=this.refreshingDeferred)||void 0===s||s.reject(e),e}finally{this.refreshingDeferred=null,this._debug(r,"end")}}async _notifyAllSubscribers(e,t,s=!0){const r=`#_notifyAllSubscribers(${e})`;this._debug(r,"begin",t,`broadcast = ${s}`);try{this.broadcastChannel&&s&&this.broadcastChannel.postMessage({event:e,session:t});const r=[],i=Array.from(this.stateChangeEmitters.values()).map((async s=>{try{await s.callback(e,t)}catch(e){r.push(e)}}));if(await Promise.all(i),r.length>0){for(let e=0;e<r.length;e+=1)console.error(r[e]);throw r[0]}}finally{this._debug(r,"end")}}async _saveSession(e){this._debug("#_saveSession()",e),this.suppressGetSessionWarning=!0;const t=Object.assign({},e),s=t.user&&!0===t.user.__isUserNotAvailableProxy;if(this.userStorage){!s&&t.user&&await B(this.userStorage,this.storageKey+"-user",{user:t.user});const e=Object.assign({},t);delete e.user;const r=X(e);await B(this.storage,this.storageKey,r)}else{const e=X(t);await B(this.storage,this.storageKey,e)}}async _removeSession(){this._debug("#_removeSession()"),await W(this.storage,this.storageKey),await W(this.storage,this.storageKey+"-code-verifier"),await W(this.storage,this.storageKey+"-user"),this.userStorage&&await W(this.userStorage,this.storageKey+"-user"),await this._notifyAllSubscribers("SIGNED_OUT",null)}_removeVisibilityChangedCallback(){this._debug("#_removeVisibilityChangedCallback()");const e=this.visibilityChangedCallback;this.visibilityChangedCallback=null;try{e&&L()&&(null===window||void 0===window?void 0:window.removeEventListener)&&window.removeEventListener("visibilitychange",e)}catch(e){console.error("removing visibilitychange callback failed",e)}}async _startAutoRefresh(){await this._stopAutoRefresh(),this._debug("#_startAutoRefresh()");const e=setInterval((()=>this._autoRefreshTokenTick()),i);this.autoRefreshTicker=e,e&&"object"==typeof e&&"function"==typeof e.unref?e.unref():"undefined"!=typeof Deno&&"function"==typeof Deno.unrefTimer&&Deno.unrefTimer(e),setTimeout((async()=>{await this.initializePromise,await this._autoRefreshTokenTick()}),0)}async _stopAutoRefresh(){this._debug("#_stopAutoRefresh()");const e=this.autoRefreshTicker;this.autoRefreshTicker=null,e&&clearInterval(e)}async startAutoRefresh(){this._removeVisibilityChangedCallback(),await this._startAutoRefresh()}async stopAutoRefresh(){this._removeVisibilityChangedCallback(),await this._stopAutoRefresh()}async _autoRefreshTokenTick(){this._debug("#_autoRefreshTokenTick()","begin");try{await this._acquireLock(0,(async()=>{try{const e=Date.now();try{return await this._useSession((async t=>{const{data:{session:s}}=t;if(!s||!s.refresh_token||!s.expires_at)return void this._debug("#_autoRefreshTokenTick()","no session");const r=Math.floor((1e3*s.expires_at-e)/i);this._debug("#_autoRefreshTokenTick()",`access token expires in ${r} ticks, a tick lasts 30000ms, refresh threshold is 3 ticks`),r<=3&&await this._callRefreshToken(s.refresh_token)}))}catch(e){console.error("Auto refresh tick failed with error. This is likely a transient error.",e)}}finally{this._debug("#_autoRefreshTokenTick()","end")}}))}catch(e){if(!(e.isAcquireTimeout||e instanceof fe))throw e;this._debug("auto refresh token tick lock not available")}}async _handleVisibilityChange(){if(this._debug("#_handleVisibilityChange()"),!L()||!(null===window||void 0===window?void 0:window.addEventListener))return this.autoRefreshToken&&this.startAutoRefresh(),!1;try{this.visibilityChangedCallback=async()=>await this._onVisibilityChanged(!1),null===window||void 0===window||window.addEventListener("visibilitychange",this.visibilityChangedCallback),await this._onVisibilityChanged(!0)}catch(e){console.error("_handleVisibilityChange",e)}}async _onVisibilityChanged(e){const t=`#_onVisibilityChanged(${e})`;this._debug(t,"visibilityState",document.visibilityState),"visible"===document.visibilityState?(this.autoRefreshToken&&this._startAutoRefresh(),e||(await this.initializePromise,await this._acquireLock(-1,(async()=>{"visible"===document.visibilityState?await this._recoverAndRefresh():this._debug(t,"acquired the lock to recover the session, but the browser visibilityState is no longer visible, aborting")})))):"hidden"===document.visibilityState&&this.autoRefreshToken&&this._stopAutoRefresh()}async _getUrlForProvider(e,t,s){const r=[`provider=${encodeURIComponent(t)}`];if((null==s?void 0:s.redirectTo)&&r.push(`redirect_to=${encodeURIComponent(s.redirectTo)}`),(null==s?void 0:s.scopes)&&r.push(`scopes=${encodeURIComponent(s.scopes)}`),"pkce"===this.flowType){const[e,t]=await J(this.storage,this.storageKey),s=new URLSearchParams({code_challenge:`${encodeURIComponent(e)}`,code_challenge_method:`${encodeURIComponent(t)}`});r.push(s.toString())}if(null==s?void 0:s.queryParams){const e=new URLSearchParams(s.queryParams);r.push(e.toString())}return(null==s?void 0:s.skipBrowserRedirect)&&r.push(`skip_http_redirect=${s.skipBrowserRedirect}`),`${e}?${r.join("&")}`}async _unenroll(e){try{return await this._useSession((async t=>{var s;const{data:r,error:i}=t;return i?{data:null,error:i}:await se(this.fetch,"DELETE",`${this.url}/factors/${e.factorId}`,{headers:this.headers,jwt:null===(s=null==r?void 0:r.session)||void 0===s?void 0:s.access_token})}))}catch(e){if(h(e))return{data:null,error:e};throw e}}async _enroll(e){try{return await this._useSession((async t=>{var s,r;const{data:i,error:n}=t;if(n)return{data:null,error:n};const o=Object.assign({friendly_name:e.friendlyName,factor_type:e.factorType},"phone"===e.factorType?{phone:e.phone}:{issuer:e.issuer}),{data:a,error:l}=await se(this.fetch,"POST",`${this.url}/factors`,{body:o,headers:this.headers,jwt:null===(s=null==i?void 0:i.session)||void 0===s?void 0:s.access_token});return l?{data:null,error:l}:("totp"===e.factorType&&(null===(r=null==a?void 0:a.totp)||void 0===r?void 0:r.qr_code)&&(a.totp.qr_code=`data:image/svg+xml;utf-8,${a.totp.qr_code}`),{data:a,error:null})}))}catch(e){if(h(e))return{data:null,error:e};throw e}}async _verify(e){return this._acquireLock(-1,(async()=>{try{return await this._useSession((async t=>{var s;const{data:r,error:i}=t;if(i)return{data:null,error:i};const{data:n,error:o}=await se(this.fetch,"POST",`${this.url}/factors/${e.factorId}/verify`,{body:{code:e.code,challenge_id:e.challengeId},headers:this.headers,jwt:null===(s=null==r?void 0:r.session)||void 0===s?void 0:s.access_token});return o?{data:null,error:o}:(await this._saveSession(Object.assign({expires_at:Math.round(Date.now()/1e3)+n.expires_in},n)),await this._notifyAllSubscribers("MFA_CHALLENGE_VERIFIED",n),{data:n,error:o})}))}catch(e){if(h(e))return{data:null,error:e};throw e}}))}async _challenge(e){return this._acquireLock(-1,(async()=>{try{return await this._useSession((async t=>{var s;const{data:r,error:i}=t;return i?{data:null,error:i}:await se(this.fetch,"POST",`${this.url}/factors/${e.factorId}/challenge`,{body:{channel:e.channel},headers:this.headers,jwt:null===(s=null==r?void 0:r.session)||void 0===s?void 0:s.access_token})}))}catch(e){if(h(e))return{data:null,error:e};throw e}}))}async _challengeAndVerify(e){const{data:t,error:s}=await this._challenge({factorId:e.factorId});return s?{data:null,error:s}:await this._verify({factorId:e.factorId,challengeId:t.id,code:e.code})}async _listFactors(){const{data:{user:e},error:t}=await this.getUser();if(t)return{data:null,error:t};const s=(null==e?void 0:e.factors)||[],r=s.filter((e=>"totp"===e.factor_type&&"verified"===e.status)),i=s.filter((e=>"phone"===e.factor_type&&"verified"===e.status));return{data:{all:s,totp:r,phone:i},error:null}}async _getAuthenticatorAssuranceLevel(){return this._acquireLock(-1,(async()=>await this._useSession((async e=>{var t,s;const{data:{session:r},error:i}=e;if(i)return{data:null,error:i};if(!r)return{data:{currentLevel:null,nextLevel:null,currentAuthenticationMethods:[]},error:null};const{payload:n}=K(r.access_token);let o=null;n.aal&&(o=n.aal);let a=o;return(null!==(s=null===(t=r.user.factors)||void 0===t?void 0:t.filter((e=>"verified"===e.status)))&&void 0!==s?s:[]).length>0&&(a="aal2"),{data:{currentLevel:o,nextLevel:a,currentAuthenticationMethods:n.amr||[]},error:null}}))))}async fetchJwk(e,t={keys:[]}){let s=t.keys.find((t=>t.kid===e));if(s)return s;const r=Date.now();if(s=this.jwks.keys.find((t=>t.kid===e)),s&&this.jwks_cached_at+6e5>r)return s;const{data:i,error:n}=await se(this.fetch,"GET",`${this.url}/.well-known/jwks.json`,{headers:this.headers});if(n)throw n;return i.keys&&0!==i.keys.length?(this.jwks=i,this.jwks_cached_at=r,s=i.keys.find((t=>t.kid===e)),s||null):null}async getClaims(e,t={}){try{let s=e;if(!s){const{data:e,error:t}=await this.getSession();if(t||!e.session)return{data:null,error:t};s=e.session.access_token}const{header:r,payload:i,signature:n,raw:{header:o,payload:a}}=K(s);(null==t?void 0:t.allowExpired)||function(e){if(!e)throw new Error("Missing exp claim");if(e<=Math.floor(Date.now()/1e3))throw new Error("JWT has expired")}(i.exp);const l=r.alg&&!r.alg.startsWith("HS")&&r.kid&&"crypto"in globalThis&&"subtle"in globalThis.crypto?await this.fetchJwk(r.kid,(null==t?void 0:t.keys)?{keys:t.keys}:null==t?void 0:t.jwks):null;if(!l){const{error:e}=await this.getUser(s);if(e)throw e;return{data:{claims:i,header:r,signature:n},error:null}}const c=function(e){switch(e){case"RS256":return{name:"RSASSA-PKCS1-v1_5",hash:{name:"SHA-256"}};case"ES256":return{name:"ECDSA",namedCurve:"P-256",hash:{name:"SHA-256"}};default:throw new Error("Invalid alg claim")}}(r.alg),h=await crypto.subtle.importKey("jwk",l,c,!0,["verify"]);if(!await crypto.subtle.verify(c,h,n,function(e){const t=[];return function(e,t){for(let s=0;s<e.length;s+=1){let r=e.charCodeAt(s);if(r>55295&&r<=56319){const t=1024*(r-55296)&65535;r=65536+(e.charCodeAt(s+1)-56320&65535|t),s+=1}R(r,t)}}(e,(e=>t.push(e))),new Uint8Array(t)}(`${o}.${a}`)))throw new j("Invalid JWT signature");return{data:{claims:i,header:r,signature:n},error:null}}catch(e){if(h(e))return{data:null,error:e};throw e}}}ke.nextInstanceID=0;const Se=he,Te=ke},227:(e,t,s)=>{s.r(t),s.d(t,{FunctionRegion:()=>a,FunctionsClient:()=>l,FunctionsError:()=>r,FunctionsFetchError:()=>i,FunctionsHttpError:()=>o,FunctionsRelayError:()=>n});class r extends Error{constructor(e,t="FunctionsError",s){super(e),this.name=t,this.context=s}}class i extends r{constructor(e){super("Failed to send a request to the Edge Function","FunctionsFetchError",e)}}class n extends r{constructor(e){super("Relay Error invoking the Edge Function","FunctionsRelayError",e)}}class o extends r{constructor(e){super("Edge Function returned a non-2xx status code","FunctionsHttpError",e)}}var a;!function(e){e.Any="any",e.ApNortheast1="ap-northeast-1",e.ApNortheast2="ap-northeast-2",e.ApSouth1="ap-south-1",e.ApSoutheast1="ap-southeast-1",e.ApSoutheast2="ap-southeast-2",e.CaCentral1="ca-central-1",e.EuCentral1="eu-central-1",e.EuWest1="eu-west-1",e.EuWest2="eu-west-2",e.EuWest3="eu-west-3",e.SaEast1="sa-east-1",e.UsEast1="us-east-1",e.UsWest1="us-west-1",e.UsWest2="us-west-2"}(a||(a={}));class l{constructor(e,{headers:t={},customFetch:r,region:i=a.Any}={}){this.url=e,this.headers=t,this.region=i,this.fetch=(e=>{let t;return t=e||("undefined"==typeof fetch?(...e)=>Promise.resolve().then(s.bind(s,907)).then((({default:t})=>t(...e))):fetch),(...e)=>t(...e)})(r)}setAuth(e){this.headers.Authorization=`Bearer ${e}`}invoke(e,t={}){var s,r,a,l,c;return r=this,a=void 0,c=function*(){try{const{headers:r,method:a,body:l}=t;let c={},{region:h}=t;h||(h=this.region);const u=new URL(`${this.url}/${e}`);let d;h&&"any"!==h&&(c["x-region"]=h,u.searchParams.set("forceFunctionRegion",h)),l&&(r&&!Object.prototype.hasOwnProperty.call(r,"Content-Type")||!r)&&("undefined"!=typeof Blob&&l instanceof Blob||l instanceof ArrayBuffer?(c["Content-Type"]="application/octet-stream",d=l):"string"==typeof l?(c["Content-Type"]="text/plain",d=l):"undefined"!=typeof FormData&&l instanceof FormData?d=l:(c["Content-Type"]="application/json",d=JSON.stringify(l)));const f=yield this.fetch(u.toString(),{method:a||"POST",headers:Object.assign(Object.assign(Object.assign({},c),this.headers),r),body:d}).catch((e=>{throw new i(e)})),p=f.headers.get("x-relay-error");if(p&&"true"===p)throw new n(f);if(!f.ok)throw new o(f);let g,v=(null!==(s=f.headers.get("Content-Type"))&&void 0!==s?s:"text/plain").split(";")[0].trim();return g="application/json"===v?yield f.json():"application/octet-stream"===v?yield f.blob():"text/event-stream"===v?f:"multipart/form-data"===v?yield f.formData():yield f.text(),{data:g,error:null,response:f}}catch(e){return{data:null,error:e,response:e instanceof o||e instanceof n?e.context:void 0}}},new((l=void 0)||(l=Promise))((function(e,t){function s(e){try{n(c.next(e))}catch(e){t(e)}}function i(e){try{n(c.throw(e))}catch(e){t(e)}}function n(t){var r;t.done?e(t.value):(r=t.value,r instanceof l?r:new l((function(e){e(r)}))).then(s,i)}n((c=c.apply(r,a||[])).next())}))}}},907:(e,t,s)=>{s.r(t),s.d(t,{Headers:()=>o,Request:()=>a,Response:()=>l,default:()=>n,fetch:()=>i});var r=function(){if("undefined"!=typeof self)return self;if("undefined"!=typeof window)return window;if(void 0!==s.g)return s.g;throw new Error("unable to locate global object")}();const i=r.fetch,n=r.fetch.bind(r),o=r.Headers,a=r.Request,l=r.Response},660:function(e,t,s){var r=this&&this.__importDefault||function(e){return e&&e.__esModule?e:{default:e}};Object.defineProperty(t,"__esModule",{value:!0});const i=r(s(907)),n=r(s(818));t.default=class{constructor(e){var t,s;this.shouldThrowOnError=!1,this.method=e.method,this.url=e.url,this.headers=new Headers(e.headers),this.schema=e.schema,this.body=e.body,this.shouldThrowOnError=null!==(t=e.shouldThrowOnError)&&void 0!==t&&t,this.signal=e.signal,this.isMaybeSingle=null!==(s=e.isMaybeSingle)&&void 0!==s&&s,e.fetch?this.fetch=e.fetch:"undefined"==typeof fetch?this.fetch=i.default:this.fetch=fetch}throwOnError(){return this.shouldThrowOnError=!0,this}setHeader(e,t){return this.headers=new Headers(this.headers),this.headers.set(e,t),this}then(e,t){void 0===this.schema||(["GET","HEAD"].includes(this.method)?this.headers.set("Accept-Profile",this.schema):this.headers.set("Content-Profile",this.schema)),"GET"!==this.method&&"HEAD"!==this.method&&this.headers.set("Content-Type","application/json");let s=(0,this.fetch)(this.url.toString(),{method:this.method,headers:this.headers,body:JSON.stringify(this.body),signal:this.signal}).then((async e=>{var t,s,r,i;let o=null,a=null,l=null,c=e.status,h=e.statusText;if(e.ok){if("HEAD"!==this.method){const s=await e.text();""===s||(a="text/csv"===this.headers.get("Accept")||this.headers.get("Accept")&&(null===(t=this.headers.get("Accept"))||void 0===t?void 0:t.includes("application/vnd.pgrst.plan+text"))?s:JSON.parse(s))}const i=null===(s=this.headers.get("Prefer"))||void 0===s?void 0:s.match(/count=(exact|planned|estimated)/),n=null===(r=e.headers.get("content-range"))||void 0===r?void 0:r.split("/");i&&n&&n.length>1&&(l=parseInt(n[1])),this.isMaybeSingle&&"GET"===this.method&&Array.isArray(a)&&(a.length>1?(o={code:"PGRST116",details:`Results contain ${a.length} rows, application/vnd.pgrst.object+json requires 1 row`,hint:null,message:"JSON object requested, multiple (or no) rows returned"},a=null,l=null,c=406,h="Not Acceptable"):a=1===a.length?a[0]:null)}else{const t=await e.text();try{o=JSON.parse(t),Array.isArray(o)&&404===e.status&&(a=[],o=null,c=200,h="OK")}catch(s){404===e.status&&""===t?(c=204,h="No Content"):o={message:t}}if(o&&this.isMaybeSingle&&(null===(i=null==o?void 0:o.details)||void 0===i?void 0:i.includes("0 rows"))&&(o=null,c=200,h="OK"),o&&this.shouldThrowOnError)throw new n.default(o)}return{error:o,data:a,count:l,status:c,statusText:h}}));return this.shouldThrowOnError||(s=s.catch((e=>{var t,s,r;return{error:{message:`${null!==(t=null==e?void 0:e.name)&&void 0!==t?t:"FetchError"}: ${null==e?void 0:e.message}`,details:`${null!==(s=null==e?void 0:e.stack)&&void 0!==s?s:""}`,hint:"",code:`${null!==(r=null==e?void 0:e.code)&&void 0!==r?r:""}`},data:null,count:null,status:0,statusText:""}}))),s.then(e,t)}returns(){return this}overrideTypes(){return this}}},961:function(e,t,s){var r=this&&this.__importDefault||function(e){return e&&e.__esModule?e:{default:e}};Object.defineProperty(t,"__esModule",{value:!0});const i=r(s(45)),n=r(s(825));class o{constructor(e,{headers:t={},schema:s,fetch:r}={}){this.url=e,this.headers=new Headers(t),this.schemaName=s,this.fetch=r}from(e){const t=new URL(`${this.url}/${e}`);return new i.default(t,{headers:new Headers(this.headers),schema:this.schemaName,fetch:this.fetch})}schema(e){return new o(this.url,{headers:this.headers,schema:e,fetch:this.fetch})}rpc(e,t={},{head:s=!1,get:r=!1,count:i}={}){var o;let a;const l=new URL(`${this.url}/rpc/${e}`);let c;s||r?(a=s?"HEAD":"GET",Object.entries(t).filter((([e,t])=>void 0!==t)).map((([e,t])=>[e,Array.isArray(t)?`{${t.join(",")}}`:`${t}`])).forEach((([e,t])=>{l.searchParams.append(e,t)}))):(a="POST",c=t);const h=new Headers(this.headers);return i&&h.set("Prefer",`count=${i}`),new n.default({method:a,url:l,headers:h,schema:this.schemaName,body:c,fetch:null!==(o=this.fetch)&&void 0!==o?o:fetch})}}t.default=o},818:(e,t)=>{Object.defineProperty(t,"__esModule",{value:!0});class s extends Error{constructor(e){super(e.message),this.name="PostgrestError",this.details=e.details,this.hint=e.hint,this.code=e.code}}t.default=s},825:function(e,t,s){var r=this&&this.__importDefault||function(e){return e&&e.__esModule?e:{default:e}};Object.defineProperty(t,"__esModule",{value:!0});const i=r(s(261));class n extends i.default{eq(e,t){return this.url.searchParams.append(e,`eq.${t}`),this}neq(e,t){return this.url.searchParams.append(e,`neq.${t}`),this}gt(e,t){return this.url.searchParams.append(e,`gt.${t}`),this}gte(e,t){return this.url.searchParams.append(e,`gte.${t}`),this}lt(e,t){return this.url.searchParams.append(e,`lt.${t}`),this}lte(e,t){return this.url.searchParams.append(e,`lte.${t}`),this}like(e,t){return this.url.searchParams.append(e,`like.${t}`),this}likeAllOf(e,t){return this.url.searchParams.append(e,`like(all).{${t.join(",")}}`),this}likeAnyOf(e,t){return this.url.searchParams.append(e,`like(any).{${t.join(",")}}`),this}ilike(e,t){return this.url.searchParams.append(e,`ilike.${t}`),this}ilikeAllOf(e,t){return this.url.searchParams.append(e,`ilike(all).{${t.join(",")}}`),this}ilikeAnyOf(e,t){return this.url.searchParams.append(e,`ilike(any).{${t.join(",")}}`),this}is(e,t){return this.url.searchParams.append(e,`is.${t}`),this}in(e,t){const s=Array.from(new Set(t)).map((e=>"string"==typeof e&&new RegExp("[,()]").test(e)?`"${e}"`:`${e}`)).join(",");return this.url.searchParams.append(e,`in.(${s})`),this}contains(e,t){return"string"==typeof t?this.url.searchParams.append(e,`cs.${t}`):Array.isArray(t)?this.url.searchParams.append(e,`cs.{${t.join(",")}}`):this.url.searchParams.append(e,`cs.${JSON.stringify(t)}`),this}containedBy(e,t){return"string"==typeof t?this.url.searchParams.append(e,`cd.${t}`):Array.isArray(t)?this.url.searchParams.append(e,`cd.{${t.join(",")}}`):this.url.searchParams.append(e,`cd.${JSON.stringify(t)}`),this}rangeGt(e,t){return this.url.searchParams.append(e,`sr.${t}`),this}rangeGte(e,t){return this.url.searchParams.append(e,`nxl.${t}`),this}rangeLt(e,t){return this.url.searchParams.append(e,`sl.${t}`),this}rangeLte(e,t){return this.url.searchParams.append(e,`nxr.${t}`),this}rangeAdjacent(e,t){return this.url.searchParams.append(e,`adj.${t}`),this}overlaps(e,t){return"string"==typeof t?this.url.searchParams.append(e,`ov.${t}`):this.url.searchParams.append(e,`ov.{${t.join(",")}}`),this}textSearch(e,t,{config:s,type:r}={}){let i="";"plain"===r?i="pl":"phrase"===r?i="ph":"websearch"===r&&(i="w");const n=void 0===s?"":`(${s})`;return this.url.searchParams.append(e,`${i}fts${n}.${t}`),this}match(e){return Object.entries(e).forEach((([e,t])=>{this.url.searchParams.append(e,`eq.${t}`)})),this}not(e,t,s){return this.url.searchParams.append(e,`not.${t}.${s}`),this}or(e,{foreignTable:t,referencedTable:s=t}={}){const r=s?`${s}.or`:"or";return this.url.searchParams.append(r,`(${e})`),this}filter(e,t,s){return this.url.searchParams.append(e,`${t}.${s}`),this}}t.default=n},45:function(e,t,s){var r=this&&this.__importDefault||function(e){return e&&e.__esModule?e:{default:e}};Object.defineProperty(t,"__esModule",{value:!0});const i=r(s(825));t.default=class{constructor(e,{headers:t={},schema:s,fetch:r}){this.url=e,this.headers=new Headers(t),this.schema=s,this.fetch=r}select(e,{head:t=!1,count:s}={}){const r=t?"HEAD":"GET";let n=!1;const o=(null!=e?e:"*").split("").map((e=>/\s/.test(e)&&!n?"":('"'===e&&(n=!n),e))).join("");return this.url.searchParams.set("select",o),s&&this.headers.append("Prefer",`count=${s}`),new i.default({method:r,url:this.url,headers:this.headers,schema:this.schema,fetch:this.fetch})}insert(e,{count:t,defaultToNull:s=!0}={}){var r;if(t&&this.headers.append("Prefer",`count=${t}`),s||this.headers.append("Prefer","missing=default"),Array.isArray(e)){const t=e.reduce(((e,t)=>e.concat(Object.keys(t))),[]);if(t.length>0){const e=[...new Set(t)].map((e=>`"${e}"`));this.url.searchParams.set("columns",e.join(","))}}return new i.default({method:"POST",url:this.url,headers:this.headers,schema:this.schema,body:e,fetch:null!==(r=this.fetch)&&void 0!==r?r:fetch})}upsert(e,{onConflict:t,ignoreDuplicates:s=!1,count:r,defaultToNull:n=!0}={}){var o;if(this.headers.append("Prefer",`resolution=${s?"ignore":"merge"}-duplicates`),void 0!==t&&this.url.searchParams.set("on_conflict",t),r&&this.headers.append("Prefer",`count=${r}`),n||this.headers.append("Prefer","missing=default"),Array.isArray(e)){const t=e.reduce(((e,t)=>e.concat(Object.keys(t))),[]);if(t.length>0){const e=[...new Set(t)].map((e=>`"${e}"`));this.url.searchParams.set("columns",e.join(","))}}return new i.default({method:"POST",url:this.url,headers:this.headers,schema:this.schema,body:e,fetch:null!==(o=this.fetch)&&void 0!==o?o:fetch})}update(e,{count:t}={}){var s;return t&&this.headers.append("Prefer",`count=${t}`),new i.default({method:"PATCH",url:this.url,headers:this.headers,schema:this.schema,body:e,fetch:null!==(s=this.fetch)&&void 0!==s?s:fetch})}delete({count:e}={}){var t;return e&&this.headers.append("Prefer",`count=${e}`),new i.default({method:"DELETE",url:this.url,headers:this.headers,schema:this.schema,fetch:null!==(t=this.fetch)&&void 0!==t?t:fetch})}}},261:function(e,t,s){var r=this&&this.__importDefault||function(e){return e&&e.__esModule?e:{default:e}};Object.defineProperty(t,"__esModule",{value:!0});const i=r(s(660));class n extends i.default{select(e){let t=!1;const s=(null!=e?e:"*").split("").map((e=>/\s/.test(e)&&!t?"":('"'===e&&(t=!t),e))).join("");return this.url.searchParams.set("select",s),this.headers.append("Prefer","return=representation"),this}order(e,{ascending:t=!0,nullsFirst:s,foreignTable:r,referencedTable:i=r}={}){const n=i?`${i}.order`:"order",o=this.url.searchParams.get(n);return this.url.searchParams.set(n,`${o?`${o},`:""}${e}.${t?"asc":"desc"}${void 0===s?"":s?".nullsfirst":".nullslast"}`),this}limit(e,{foreignTable:t,referencedTable:s=t}={}){const r=void 0===s?"limit":`${s}.limit`;return this.url.searchParams.set(r,`${e}`),this}range(e,t,{foreignTable:s,referencedTable:r=s}={}){const i=void 0===r?"offset":`${r}.offset`,n=void 0===r?"limit":`${r}.limit`;return this.url.searchParams.set(i,`${e}`),this.url.searchParams.set(n,""+(t-e+1)),this}abortSignal(e){return this.signal=e,this}single(){return this.headers.set("Accept","application/vnd.pgrst.object+json"),this}maybeSingle(){return"GET"===this.method?this.headers.set("Accept","application/json"):this.headers.set("Accept","application/vnd.pgrst.object+json"),this.isMaybeSingle=!0,this}csv(){return this.headers.set("Accept","text/csv"),this}geojson(){return this.headers.set("Accept","application/geo+json"),this}explain({analyze:e=!1,verbose:t=!1,settings:s=!1,buffers:r=!1,wal:i=!1,format:n="text"}={}){var o;const a=[e?"analyze":null,t?"verbose":null,s?"settings":null,r?"buffers":null,i?"wal":null].filter(Boolean).join("|"),l=null!==(o=this.headers.get("Accept"))&&void 0!==o?o:"application/json";return this.headers.set("Accept",`application/vnd.pgrst.plan+${n}; for="${l}"; options=${a};`),this}rollback(){return this.headers.append("Prefer","tx=rollback"),this}returns(){return this}maxAffected(e){return this.headers.append("Prefer","handling=strict"),this.headers.append("Prefer",`max-affected=${e}`),this}}t.default=n},279:function(e,t,s){var r=this&&this.__importDefault||function(e){return e&&e.__esModule?e:{default:e}};Object.defineProperty(t,"__esModule",{value:!0}),t.PostgrestError=t.PostgrestBuilder=t.PostgrestTransformBuilder=t.PostgrestFilterBuilder=t.PostgrestQueryBuilder=t.PostgrestClient=void 0;const i=r(s(961));t.PostgrestClient=i.default;const n=r(s(45));t.PostgrestQueryBuilder=n.default;const o=r(s(825));t.PostgrestFilterBuilder=o.default;const a=r(s(261));t.PostgrestTransformBuilder=a.default;const l=r(s(660));t.PostgrestBuilder=l.default;const c=r(s(818));t.PostgrestError=c.default,t.default={PostgrestClient:i.default,PostgrestQueryBuilder:n.default,PostgrestFilterBuilder:o.default,PostgrestTransformBuilder:a.default,PostgrestBuilder:l.default,PostgrestError:c.default}},830:(e,t,s)=>{s.r(t),s.d(t,{REALTIME_CHANNEL_STATES:()=>P,REALTIME_LISTEN_TYPES:()=>E,REALTIME_POSTGRES_CHANGES_LISTEN_EVENT:()=>T,REALTIME_PRESENCE_LISTEN_EVENTS:()=>S,REALTIME_SUBSCRIBE_STATES:()=>j,RealtimeChannel:()=>A,RealtimeClient:()=>x,RealtimePresence:()=>O,WebSocketFactory:()=>r});const r=class{static detectEnvironment(){var e;if("undefined"!=typeof WebSocket)return{type:"native",constructor:WebSocket};if("undefined"!=typeof globalThis&&void 0!==globalThis.WebSocket)return{type:"native",constructor:globalThis.WebSocket};if(void 0!==s.g&&void 0!==s.g.WebSocket)return{type:"native",constructor:s.g.WebSocket};if("undefined"!=typeof globalThis&&void 0!==globalThis.WebSocketPair&&void 0===globalThis.WebSocket)return{type:"cloudflare",error:"Cloudflare Workers detected. WebSocket clients are not supported in Cloudflare Workers.",workaround:"Use Cloudflare Workers WebSocket API for server-side WebSocket handling, or deploy to a different runtime."};if("undefined"!=typeof globalThis&&globalThis.EdgeRuntime||"undefined"!=typeof navigator&&(null===(e=navigator.userAgent)||void 0===e?void 0:e.includes("Vercel-Edge")))return{type:"unsupported",error:"Edge runtime detected (Vercel Edge/Netlify Edge). WebSockets are not supported in edge functions.",workaround:"Use serverless functions or a different deployment target for WebSocket functionality."};if("undefined"!=typeof process){const e=process.versions;if(e&&e.node){const t=e.node,s=parseInt(t.replace(/^v/,"").split(".")[0]);return s>=22?void 0!==globalThis.WebSocket?{type:"native",constructor:globalThis.WebSocket}:{type:"unsupported",error:`Node.js ${s} detected but native WebSocket not found.`,workaround:"Provide a WebSocket implementation via the transport option."}:{type:"unsupported",error:`Node.js ${s} detected without native WebSocket support.`,workaround:'For Node.js < 22, install "ws" package and provide it via the transport option:\nimport ws from "ws"\nnew RealtimeClient(url, { transport: ws })'}}}return{type:"unsupported",error:"Unknown JavaScript runtime without WebSocket support.",workaround:"Ensure you're running in a supported environment (browser, Node.js, Deno) or provide a custom WebSocket implementation."}}static getWebSocketConstructor(){const e=this.detectEnvironment();if(e.constructor)return e.constructor;let t=e.error||"WebSocket not supported in this environment.";throw e.workaround&&(t+=`\n\nSuggested solution: ${e.workaround}`),new Error(t)}static createWebSocket(e,t){return new(this.getWebSocketConstructor())(e,t)}static isWebSocketSupported(){try{const e=this.detectEnvironment();return"native"===e.type||"ws"===e.type}catch(e){return!1}}};var i,n,o,a,l,c;!function(e){e[e.connecting=0]="connecting",e[e.open=1]="open",e[e.closing=2]="closing",e[e.closed=3]="closed"}(i||(i={})),function(e){e.closed="closed",e.errored="errored",e.joined="joined",e.joining="joining",e.leaving="leaving"}(n||(n={})),function(e){e.close="phx_close",e.error="phx_error",e.join="phx_join",e.reply="phx_reply",e.leave="phx_leave",e.access_token="access_token"}(o||(o={})),function(e){e.websocket="websocket"}(a||(a={})),function(e){e.Connecting="connecting",e.Open="open",e.Closing="closing",e.Closed="closed"}(l||(l={}));class h{constructor(){this.HEADER_LENGTH=1}decode(e,t){return e.constructor===ArrayBuffer?t(this._binaryDecode(e)):t("string"==typeof e?JSON.parse(e):{})}_binaryDecode(e){const t=new DataView(e),s=new TextDecoder;return this._decodeBroadcast(e,t,s)}_decodeBroadcast(e,t,s){const r=t.getUint8(1),i=t.getUint8(2);let n=this.HEADER_LENGTH+2;const o=s.decode(e.slice(n,n+r));n+=r;const a=s.decode(e.slice(n,n+i));return n+=i,{ref:null,topic:o,event:a,payload:JSON.parse(s.decode(e.slice(n,e.byteLength)))}}}class u{constructor(e,t){this.callback=e,this.timerCalc=t,this.timer=void 0,this.tries=0,this.callback=e,this.timerCalc=t}reset(){this.tries=0,clearTimeout(this.timer),this.timer=void 0}scheduleTimeout(){clearTimeout(this.timer),this.timer=setTimeout((()=>{this.tries=this.tries+1,this.callback()}),this.timerCalc(this.tries+1))}}!function(e){e.abstime="abstime",e.bool="bool",e.date="date",e.daterange="daterange",e.float4="float4",e.float8="float8",e.int2="int2",e.int4="int4",e.int4range="int4range",e.int8="int8",e.int8range="int8range",e.json="json",e.jsonb="jsonb",e.money="money",e.numeric="numeric",e.oid="oid",e.reltime="reltime",e.text="text",e.time="time",e.timestamp="timestamp",e.timestamptz="timestamptz",e.timetz="timetz",e.tsrange="tsrange",e.tstzrange="tstzrange"}(c||(c={}));const d=(e,t,s={})=>{var r;const i=null!==(r=s.skipTypes)&&void 0!==r?r:[];return Object.keys(t).reduce(((s,r)=>(s[r]=f(r,e,t,i),s)),{})},f=(e,t,s,r)=>{const i=t.find((t=>t.name===e)),n=null==i?void 0:i.type,o=s[e];return n&&!r.includes(n)?p(n,o):g(o)},p=(e,t)=>{if("_"===e.charAt(0)){const s=e.slice(1,e.length);return m(t,s)}switch(e){case c.bool:return v(t);case c.float4:case c.float8:case c.int2:case c.int4:case c.int8:case c.numeric:case c.oid:return y(t);case c.json:case c.jsonb:return w(t);case c.timestamp:return b(t);case c.abstime:case c.date:case c.daterange:case c.int4range:case c.int8range:case c.money:case c.reltime:case c.text:case c.time:case c.timestamptz:case c.timetz:case c.tsrange:case c.tstzrange:default:return g(t)}},g=e=>e,v=e=>{switch(e){case"t":return!0;case"f":return!1;default:return e}},y=e=>{if("string"==typeof e){const t=parseFloat(e);if(!Number.isNaN(t))return t}return e},w=e=>{if("string"==typeof e)try{return JSON.parse(e)}catch(t){return console.log(`JSON parse error: ${t}`),e}return e},m=(e,t)=>{if("string"!=typeof e)return e;const s=e.length-1,r=e[s];if("{"===e[0]&&"}"===r){let r;const i=e.slice(1,s);try{r=JSON.parse("["+i+"]")}catch(e){r=i?i.split(","):[]}return r.map((e=>p(t,e)))}return e},b=e=>"string"==typeof e?e.replace(" ","T"):e,_=e=>{let t=e;return t=t.replace(/^ws/i,"http"),t=t.replace(/(\/socket\/websocket|\/socket|\/websocket)\/?$/i,""),t.replace(/\/+$/,"")+"/api/broadcast"};class k{constructor(e,t,s={},r=1e4){this.channel=e,this.event=t,this.payload=s,this.timeout=r,this.sent=!1,this.timeoutTimer=void 0,this.ref="",this.receivedResp=null,this.recHooks=[],this.refEvent=null}resend(e){this.timeout=e,this._cancelRefEvent(),this.ref="",this.refEvent=null,this.receivedResp=null,this.sent=!1,this.send()}send(){this._hasReceived("timeout")||(this.startTimeout(),this.sent=!0,this.channel.socket.push({topic:this.channel.topic,event:this.event,payload:this.payload,ref:this.ref,join_ref:this.channel._joinRef()}))}updatePayload(e){this.payload=Object.assign(Object.assign({},this.payload),e)}receive(e,t){var s;return this._hasReceived(e)&&t(null===(s=this.receivedResp)||void 0===s?void 0:s.response),this.recHooks.push({status:e,callback:t}),this}startTimeout(){this.timeoutTimer||(this.ref=this.channel.socket._makeRef(),this.refEvent=this.channel._replyEventName(this.ref),this.channel._on(this.refEvent,{},(e=>{this._cancelRefEvent(),this._cancelTimeout(),this.receivedResp=e,this._matchReceive(e)})),this.timeoutTimer=setTimeout((()=>{this.trigger("timeout",{})}),this.timeout))}trigger(e,t){this.refEvent&&this.channel._trigger(this.refEvent,{status:e,response:t})}destroy(){this._cancelRefEvent(),this._cancelTimeout()}_cancelRefEvent(){this.refEvent&&this.channel._off(this.refEvent,{})}_cancelTimeout(){clearTimeout(this.timeoutTimer),this.timeoutTimer=void 0}_matchReceive({status:e,response:t}){this.recHooks.filter((t=>t.status===e)).forEach((e=>e.callback(t)))}_hasReceived(e){return this.receivedResp&&this.receivedResp.status===e}}var S,T,E,j;!function(e){e.SYNC="sync",e.JOIN="join",e.LEAVE="leave"}(S||(S={}));class O{constructor(e,t){this.channel=e,this.state={},this.pendingDiffs=[],this.joinRef=null,this.enabled=!1,this.caller={onJoin:()=>{},onLeave:()=>{},onSync:()=>{}};const s=(null==t?void 0:t.events)||{state:"presence_state",diff:"presence_diff"};this.channel._on(s.state,{},(e=>{const{onJoin:t,onLeave:s,onSync:r}=this.caller;this.joinRef=this.channel._joinRef(),this.state=O.syncState(this.state,e,t,s),this.pendingDiffs.forEach((e=>{this.state=O.syncDiff(this.state,e,t,s)})),this.pendingDiffs=[],r()})),this.channel._on(s.diff,{},(e=>{const{onJoin:t,onLeave:s,onSync:r}=this.caller;this.inPendingSyncState()?this.pendingDiffs.push(e):(this.state=O.syncDiff(this.state,e,t,s),r())})),this.onJoin(((e,t,s)=>{this.channel._trigger("presence",{event:"join",key:e,currentPresences:t,newPresences:s})})),this.onLeave(((e,t,s)=>{this.channel._trigger("presence",{event:"leave",key:e,currentPresences:t,leftPresences:s})})),this.onSync((()=>{this.channel._trigger("presence",{event:"sync"})}))}static syncState(e,t,s,r){const i=this.cloneDeep(e),n=this.transformState(t),o={},a={};return this.map(i,((e,t)=>{n[e]||(a[e]=t)})),this.map(n,((e,t)=>{const s=i[e];if(s){const r=t.map((e=>e.presence_ref)),i=s.map((e=>e.presence_ref)),n=t.filter((e=>i.indexOf(e.presence_ref)<0)),l=s.filter((e=>r.indexOf(e.presence_ref)<0));n.length>0&&(o[e]=n),l.length>0&&(a[e]=l)}else o[e]=t})),this.syncDiff(i,{joins:o,leaves:a},s,r)}static syncDiff(e,t,s,r){const{joins:i,leaves:n}={joins:this.transformState(t.joins),leaves:this.transformState(t.leaves)};return s||(s=()=>{}),r||(r=()=>{}),this.map(i,((t,r)=>{var i;const n=null!==(i=e[t])&&void 0!==i?i:[];if(e[t]=this.cloneDeep(r),n.length>0){const s=e[t].map((e=>e.presence_ref)),r=n.filter((e=>s.indexOf(e.presence_ref)<0));e[t].unshift(...r)}s(t,n,r)})),this.map(n,((t,s)=>{let i=e[t];if(!i)return;const n=s.map((e=>e.presence_ref));i=i.filter((e=>n.indexOf(e.presence_ref)<0)),e[t]=i,r(t,i,s),0===i.length&&delete e[t]})),e}static map(e,t){return Object.getOwnPropertyNames(e).map((s=>t(s,e[s])))}static transformState(e){return e=this.cloneDeep(e),Object.getOwnPropertyNames(e).reduce(((t,s)=>{const r=e[s];return t[s]="metas"in r?r.metas.map((e=>(e.presence_ref=e.phx_ref,delete e.phx_ref,delete e.phx_ref_prev,e))):r,t}),{})}static cloneDeep(e){return JSON.parse(JSON.stringify(e))}onJoin(e){this.caller.onJoin=e}onLeave(e){this.caller.onLeave=e}onSync(e){this.caller.onSync=e}inPendingSyncState(){return!this.joinRef||this.joinRef!==this.channel._joinRef()}}!function(e){e.ALL="*",e.INSERT="INSERT",e.UPDATE="UPDATE",e.DELETE="DELETE"}(T||(T={})),function(e){e.BROADCAST="broadcast",e.PRESENCE="presence",e.POSTGRES_CHANGES="postgres_changes",e.SYSTEM="system"}(E||(E={})),function(e){e.SUBSCRIBED="SUBSCRIBED",e.TIMED_OUT="TIMED_OUT",e.CLOSED="CLOSED",e.CHANNEL_ERROR="CHANNEL_ERROR"}(j||(j={}));const P=n;class A{constructor(e,t={config:{}},s){this.topic=e,this.params=t,this.socket=s,this.bindings={},this.state=n.closed,this.joinedOnce=!1,this.pushBuffer=[],this.subTopic=e.replace(/^realtime:/i,""),this.params.config=Object.assign({broadcast:{ack:!1,self:!1},presence:{key:"",enabled:!1},private:!1},t.config),this.timeout=this.socket.timeout,this.joinPush=new k(this,o.join,this.params,this.timeout),this.rejoinTimer=new u((()=>this._rejoinUntilConnected()),this.socket.reconnectAfterMs),this.joinPush.receive("ok",(()=>{this.state=n.joined,this.rejoinTimer.reset(),this.pushBuffer.forEach((e=>e.send())),this.pushBuffer=[]})),this._onClose((()=>{this.rejoinTimer.reset(),this.socket.log("channel",`close ${this.topic} ${this._joinRef()}`),this.state=n.closed,this.socket._remove(this)})),this._onError((e=>{this._isLeaving()||this._isClosed()||(this.socket.log("channel",`error ${this.topic}`,e),this.state=n.errored,this.rejoinTimer.scheduleTimeout())})),this.joinPush.receive("timeout",(()=>{this._isJoining()&&(this.socket.log("channel",`timeout ${this.topic}`,this.joinPush.timeout),this.state=n.errored,this.rejoinTimer.scheduleTimeout())})),this.joinPush.receive("error",(e=>{this._isLeaving()||this._isClosed()||(this.socket.log("channel",`error ${this.topic}`,e),this.state=n.errored,this.rejoinTimer.scheduleTimeout())})),this._on(o.reply,{},((e,t)=>{this._trigger(this._replyEventName(t),e)})),this.presence=new O(this),this.broadcastEndpointURL=_(this.socket.endPoint),this.private=this.params.config.private||!1}subscribe(e,t=this.timeout){var s,r,i;if(this.socket.isConnected()||this.socket.connect(),this.state==n.closed){const{config:{broadcast:o,presence:a,private:l}}=this.params,c=null!==(r=null===(s=this.bindings.postgres_changes)||void 0===s?void 0:s.map((e=>e.filter)))&&void 0!==r?r:[],h=!!this.bindings[E.PRESENCE]&&this.bindings[E.PRESENCE].length>0||!0===(null===(i=this.params.config.presence)||void 0===i?void 0:i.enabled),u={},d={broadcast:o,presence:Object.assign(Object.assign({},a),{enabled:h}),postgres_changes:c,private:l};this.socket.accessTokenValue&&(u.access_token=this.socket.accessTokenValue),this._onError((t=>null==e?void 0:e(j.CHANNEL_ERROR,t))),this._onClose((()=>null==e?void 0:e(j.CLOSED))),this.updateJoinPayload(Object.assign({config:d},u)),this.joinedOnce=!0,this._rejoin(t),this.joinPush.receive("ok",(async({postgres_changes:t})=>{var s;if(this.socket.setAuth(),void 0!==t){const r=this.bindings.postgres_changes,i=null!==(s=null==r?void 0:r.length)&&void 0!==s?s:0,o=[];for(let s=0;s<i;s++){const i=r[s],{filter:{event:a,schema:l,table:c,filter:h}}=i,u=t&&t[s];if(!u||u.event!==a||u.schema!==l||u.table!==c||u.filter!==h)return this.unsubscribe(),this.state=n.errored,void(null==e||e(j.CHANNEL_ERROR,new Error("mismatch between server and client bindings for postgres changes")));o.push(Object.assign(Object.assign({},i),{id:u.id}))}return this.bindings.postgres_changes=o,void(e&&e(j.SUBSCRIBED))}null==e||e(j.SUBSCRIBED)})).receive("error",(t=>{this.state=n.errored,null==e||e(j.CHANNEL_ERROR,new Error(JSON.stringify(Object.values(t).join(", ")||"error")))})).receive("timeout",(()=>{null==e||e(j.TIMED_OUT)}))}return this}presenceState(){return this.presence.state}async track(e,t={}){return await this.send({type:"presence",event:"track",payload:e},t.timeout||this.timeout)}async untrack(e={}){return await this.send({type:"presence",event:"untrack"},e)}on(e,t,s){return this.state===n.joined&&e===E.PRESENCE&&(this.socket.log("channel",`resubscribe to ${this.topic} due to change in presence callbacks on joined channel`),this.unsubscribe().then((()=>this.subscribe()))),this._on(e,t,s)}async send(e,t={}){var s,r;if(this._canPush()||"broadcast"!==e.type)return new Promise((s=>{var r,i,n;const o=this._push(e.type,e,t.timeout||this.timeout);"broadcast"!==e.type||(null===(n=null===(i=null===(r=this.params)||void 0===r?void 0:r.config)||void 0===i?void 0:i.broadcast)||void 0===n?void 0:n.ack)||s("ok"),o.receive("ok",(()=>s("ok"))),o.receive("error",(()=>s("error"))),o.receive("timeout",(()=>s("timed out")))}));{const{event:i,payload:n}=e,o={method:"POST",headers:{Authorization:this.socket.accessTokenValue?`Bearer ${this.socket.accessTokenValue}`:"",apikey:this.socket.apiKey?this.socket.apiKey:"","Content-Type":"application/json"},body:JSON.stringify({messages:[{topic:this.subTopic,event:i,payload:n,private:this.private}]})};try{const e=await this._fetchWithTimeout(this.broadcastEndpointURL,o,null!==(s=t.timeout)&&void 0!==s?s:this.timeout);return await(null===(r=e.body)||void 0===r?void 0:r.cancel()),e.ok?"ok":"error"}catch(e){return"AbortError"===e.name?"timed out":"error"}}}updateJoinPayload(e){this.joinPush.updatePayload(e)}unsubscribe(e=this.timeout){this.state=n.leaving;const t=()=>{this.socket.log("channel",`leave ${this.topic}`),this._trigger(o.close,"leave",this._joinRef())};this.joinPush.destroy();let s=null;return new Promise((r=>{s=new k(this,o.leave,{},e),s.receive("ok",(()=>{t(),r("ok")})).receive("timeout",(()=>{t(),r("timed out")})).receive("error",(()=>{r("error")})),s.send(),this._canPush()||s.trigger("ok",{})})).finally((()=>{null==s||s.destroy()}))}teardown(){this.pushBuffer.forEach((e=>e.destroy())),this.pushBuffer=[],this.rejoinTimer.reset(),this.joinPush.destroy(),this.state=n.closed,this.bindings={}}async _fetchWithTimeout(e,t,s){const r=new AbortController,i=setTimeout((()=>r.abort()),s),n=await this.socket.fetch(e,Object.assign(Object.assign({},t),{signal:r.signal}));return clearTimeout(i),n}_push(e,t,s=this.timeout){if(!this.joinedOnce)throw`tried to push '${e}' to '${this.topic}' before joining. Use channel.subscribe() before pushing events`;let r=new k(this,e,t,s);return this._canPush()?r.send():this._addToPushBuffer(r),r}_addToPushBuffer(e){if(e.startTimeout(),this.pushBuffer.push(e),this.pushBuffer.length>100){const e=this.pushBuffer.shift();e&&(e.destroy(),this.socket.log("channel",`discarded push due to buffer overflow: ${e.event}`,e.payload))}}_onMessage(e,t,s){return t}_isMember(e){return this.topic===e}_joinRef(){return this.joinPush.ref}_trigger(e,t,s){var r,i;const n=e.toLocaleLowerCase(),{close:a,error:l,leave:c,join:h}=o;if(s&&[a,l,c,h].indexOf(n)>=0&&s!==this._joinRef())return;let u=this._onMessage(n,t,s);if(t&&!u)throw"channel onMessage callbacks must return the payload, modified or unmodified";["insert","update","delete"].includes(n)?null===(r=this.bindings.postgres_changes)||void 0===r||r.filter((e=>{var t,s,r;return"*"===(null===(t=e.filter)||void 0===t?void 0:t.event)||(null===(r=null===(s=e.filter)||void 0===s?void 0:s.event)||void 0===r?void 0:r.toLocaleLowerCase())===n})).map((e=>e.callback(u,s))):null===(i=this.bindings[n])||void 0===i||i.filter((e=>{var s,r,i,o,a,l;if(["broadcast","presence","postgres_changes"].includes(n)){if("id"in e){const n=e.id,o=null===(s=e.filter)||void 0===s?void 0:s.event;return n&&(null===(r=t.ids)||void 0===r?void 0:r.includes(n))&&("*"===o||(null==o?void 0:o.toLocaleLowerCase())===(null===(i=t.data)||void 0===i?void 0:i.type.toLocaleLowerCase()))}{const s=null===(a=null===(o=null==e?void 0:e.filter)||void 0===o?void 0:o.event)||void 0===a?void 0:a.toLocaleLowerCase();return"*"===s||s===(null===(l=null==t?void 0:t.event)||void 0===l?void 0:l.toLocaleLowerCase())}}return e.type.toLocaleLowerCase()===n})).map((e=>{if("object"==typeof u&&"ids"in u){const e=u.data,{schema:t,table:s,commit_timestamp:r,type:i,errors:n}=e,o={schema:t,table:s,commit_timestamp:r,eventType:i,new:{},old:{},errors:n};u=Object.assign(Object.assign({},o),this._getPayloadRecords(e))}e.callback(u,s)}))}_isClosed(){return this.state===n.closed}_isJoined(){return this.state===n.joined}_isJoining(){return this.state===n.joining}_isLeaving(){return this.state===n.leaving}_replyEventName(e){return`chan_reply_${e}`}_on(e,t,s){const r=e.toLocaleLowerCase(),i={type:r,filter:t,callback:s};return this.bindings[r]?this.bindings[r].push(i):this.bindings[r]=[i],this}_off(e,t){const s=e.toLocaleLowerCase();return this.bindings[s]&&(this.bindings[s]=this.bindings[s].filter((e=>{var r;return!((null===(r=e.type)||void 0===r?void 0:r.toLocaleLowerCase())===s&&A.isEqual(e.filter,t))}))),this}static isEqual(e,t){if(Object.keys(e).length!==Object.keys(t).length)return!1;for(const s in e)if(e[s]!==t[s])return!1;return!0}_rejoinUntilConnected(){this.rejoinTimer.scheduleTimeout(),this.socket.isConnected()&&this._rejoin()}_onClose(e){this._on(o.close,{},e)}_onError(e){this._on(o.error,{},(t=>e(t)))}_canPush(){return this.socket.isConnected()&&this._isJoined()}_rejoin(e=this.timeout){this._isLeaving()||(this.socket._leaveOpenTopic(this.topic),this.state=n.joining,this.joinPush.resend(e))}_getPayloadRecords(e){const t={new:{},old:{}};return"INSERT"!==e.type&&"UPDATE"!==e.type||(t.new=d(e.columns,e.record)),"UPDATE"!==e.type&&"DELETE"!==e.type||(t.old=d(e.columns,e.old_record)),t}}const C=()=>{},$=[1e3,2e3,5e3,1e4];class x{constructor(e,t){var r;if(this.accessTokenValue=null,this.apiKey=null,this.channels=new Array,this.endPoint="",this.httpEndpoint="",this.headers={},this.params={},this.timeout=1e4,this.transport=null,this.heartbeatIntervalMs=25e3,this.heartbeatTimer=void 0,this.pendingHeartbeatRef=null,this.heartbeatCallback=C,this.ref=0,this.reconnectTimer=null,this.logger=C,this.conn=null,this.sendBuffer=[],this.serializer=new h,this.stateChangeCallbacks={open:[],close:[],error:[],message:[]},this.accessToken=null,this._connectionState="disconnected",this._wasManualDisconnect=!1,this._authPromise=null,this._resolveFetch=e=>{let t;return t=e||("undefined"==typeof fetch?(...e)=>Promise.resolve().then(s.bind(s,907)).then((({default:t})=>t(...e))).catch((e=>{throw new Error(`Failed to load @supabase/node-fetch: ${e.message}. This is required for HTTP requests in Node.js environments without native fetch.`)})):fetch),(...e)=>t(...e)},!(null===(r=null==t?void 0:t.params)||void 0===r?void 0:r.apikey))throw new Error("API key is required to connect to Realtime");this.apiKey=t.params.apikey,this.endPoint=`${e}/${a.websocket}`,this.httpEndpoint=_(e),this._initializeOptions(t),this._setupReconnectionTimer(),this.fetch=this._resolveFetch(null==t?void 0:t.fetch)}connect(){if(!(this.isConnecting()||this.isDisconnecting()||null!==this.conn&&this.isConnected())){if(this._setConnectionState("connecting"),this._setAuthSafely("connect"),this.transport)this.conn=new this.transport(this.endpointURL());else try{this.conn=r.createWebSocket(this.endpointURL())}catch(e){this._setConnectionState("disconnected");const t=e.message;if(t.includes("Node.js"))throw new Error(`${t}\n\nTo use Realtime in Node.js, you need to provide a WebSocket implementation:\n\nOption 1: Use Node.js 22+ which has native WebSocket support\nOption 2: Install and provide the "ws" package:\n\n  npm install ws\n\n  import ws from "ws"\n  const client = new RealtimeClient(url, {\n    ...options,\n    transport: ws\n  })`);throw new Error(`WebSocket not available: ${t}`)}this._setupConnectionHandlers()}}endpointURL(){return this._appendParams(this.endPoint,Object.assign({},this.params,{vsn:"1.0.0"}))}disconnect(e,t){if(!this.isDisconnecting())if(this._setConnectionState("disconnecting",!0),this.conn){const s=setTimeout((()=>{this._setConnectionState("disconnected")}),100);this.conn.onclose=()=>{clearTimeout(s),this._setConnectionState("disconnected")},e?this.conn.close(e,null!=t?t:""):this.conn.close(),this._teardownConnection()}else this._setConnectionState("disconnected")}getChannels(){return this.channels}async removeChannel(e){const t=await e.unsubscribe();return 0===this.channels.length&&this.disconnect(),t}async removeAllChannels(){const e=await Promise.all(this.channels.map((e=>e.unsubscribe())));return this.channels=[],this.disconnect(),e}log(e,t,s){this.logger(e,t,s)}connectionState(){switch(this.conn&&this.conn.readyState){case i.connecting:return l.Connecting;case i.open:return l.Open;case i.closing:return l.Closing;default:return l.Closed}}isConnected(){return this.connectionState()===l.Open}isConnecting(){return"connecting"===this._connectionState}isDisconnecting(){return"disconnecting"===this._connectionState}channel(e,t={config:{}}){const s=`realtime:${e}`,r=this.getChannels().find((e=>e.topic===s));if(r)return r;{const s=new A(`realtime:${e}`,t,this);return this.channels.push(s),s}}push(e){const{topic:t,event:s,payload:r,ref:i}=e,n=()=>{this.encode(e,(e=>{var t;null===(t=this.conn)||void 0===t||t.send(e)}))};this.log("push",`${t} ${s} (${i})`,r),this.isConnected()?n():this.sendBuffer.push(n)}async setAuth(e=null){this._authPromise=this._performAuth(e);try{await this._authPromise}finally{this._authPromise=null}}async sendHeartbeat(){var e;if(this.isConnected()){if(this.pendingHeartbeatRef){this.pendingHeartbeatRef=null,this.log("transport","heartbeat timeout. Attempting to re-establish connection");try{this.heartbeatCallback("timeout")}catch(e){this.log("error","error in heartbeat callback",e)}return this._wasManualDisconnect=!1,null===(e=this.conn)||void 0===e||e.close(1e3,"heartbeat timeout"),void setTimeout((()=>{var e;this.isConnected()||null===(e=this.reconnectTimer)||void 0===e||e.scheduleTimeout()}),100)}this.pendingHeartbeatRef=this._makeRef(),this.push({topic:"phoenix",event:"heartbeat",payload:{},ref:this.pendingHeartbeatRef});try{this.heartbeatCallback("sent")}catch(e){this.log("error","error in heartbeat callback",e)}this._setAuthSafely("heartbeat")}else try{this.heartbeatCallback("disconnected")}catch(e){this.log("error","error in heartbeat callback",e)}}onHeartbeat(e){this.heartbeatCallback=e}flushSendBuffer(){this.isConnected()&&this.sendBuffer.length>0&&(this.sendBuffer.forEach((e=>e())),this.sendBuffer=[])}_makeRef(){let e=this.ref+1;return e===this.ref?this.ref=0:this.ref=e,this.ref.toString()}_leaveOpenTopic(e){let t=this.channels.find((t=>t.topic===e&&(t._isJoined()||t._isJoining())));t&&(this.log("transport",`leaving duplicate topic "${e}"`),t.unsubscribe())}_remove(e){this.channels=this.channels.filter((t=>t.topic!==e.topic))}_onConnMessage(e){this.decode(e.data,(e=>{if("phoenix"===e.topic&&"phx_reply"===e.event)try{this.heartbeatCallback("ok"===e.payload.status?"ok":"error")}catch(e){this.log("error","error in heartbeat callback",e)}e.ref&&e.ref===this.pendingHeartbeatRef&&(this.pendingHeartbeatRef=null);const{topic:t,event:s,payload:r,ref:i}=e,n=i?`(${i})`:"",o=r.status||"";this.log("receive",`${o} ${t} ${s} ${n}`.trim(),r),this.channels.filter((e=>e._isMember(t))).forEach((e=>e._trigger(s,r,i))),this._triggerStateCallbacks("message",e)}))}_clearTimer(e){var t;"heartbeat"===e&&this.heartbeatTimer?(clearInterval(this.heartbeatTimer),this.heartbeatTimer=void 0):"reconnect"===e&&(null===(t=this.reconnectTimer)||void 0===t||t.reset())}_clearAllTimers(){this._clearTimer("heartbeat"),this._clearTimer("reconnect")}_setupConnectionHandlers(){this.conn&&("binaryType"in this.conn&&(this.conn.binaryType="arraybuffer"),this.conn.onopen=()=>this._onConnOpen(),this.conn.onerror=e=>this._onConnError(e),this.conn.onmessage=e=>this._onConnMessage(e),this.conn.onclose=e=>this._onConnClose(e))}_teardownConnection(){this.conn&&(this.conn.onopen=null,this.conn.onerror=null,this.conn.onmessage=null,this.conn.onclose=null,this.conn=null),this._clearAllTimers(),this.channels.forEach((e=>e.teardown()))}_onConnOpen(){this._setConnectionState("connected"),this.log("transport",`connected to ${this.endpointURL()}`),this.flushSendBuffer(),this._clearTimer("reconnect"),this.worker?this.workerRef||this._startWorkerHeartbeat():this._startHeartbeat(),this._triggerStateCallbacks("open")}_startHeartbeat(){this.heartbeatTimer&&clearInterval(this.heartbeatTimer),this.heartbeatTimer=setInterval((()=>this.sendHeartbeat()),this.heartbeatIntervalMs)}_startWorkerHeartbeat(){this.workerUrl?this.log("worker",`starting worker for from ${this.workerUrl}`):this.log("worker","starting default worker");const e=this._workerObjectUrl(this.workerUrl);this.workerRef=new Worker(e),this.workerRef.onerror=e=>{this.log("worker","worker error",e.message),this.workerRef.terminate()},this.workerRef.onmessage=e=>{"keepAlive"===e.data.event&&this.sendHeartbeat()},this.workerRef.postMessage({event:"start",interval:this.heartbeatIntervalMs})}_onConnClose(e){var t;this._setConnectionState("disconnected"),this.log("transport","close",e),this._triggerChanError(),this._clearTimer("heartbeat"),this._wasManualDisconnect||null===(t=this.reconnectTimer)||void 0===t||t.scheduleTimeout(),this._triggerStateCallbacks("close",e)}_onConnError(e){this._setConnectionState("disconnected"),this.log("transport",`${e}`),this._triggerChanError(),this._triggerStateCallbacks("error",e)}_triggerChanError(){this.channels.forEach((e=>e._trigger(o.error)))}_appendParams(e,t){if(0===Object.keys(t).length)return e;const s=e.match(/\?/)?"&":"?";return`${e}${s}${new URLSearchParams(t)}`}_workerObjectUrl(e){let t;if(e)t=e;else{const e=new Blob(['\n  addEventListener("message", (e) => {\n    if (e.data.event === "start") {\n      setInterval(() => postMessage({ event: "keepAlive" }), e.data.interval);\n    }\n  });'],{type:"application/javascript"});t=URL.createObjectURL(e)}return t}_setConnectionState(e,t=!1){this._connectionState=e,"connecting"===e?this._wasManualDisconnect=!1:"disconnecting"===e&&(this._wasManualDisconnect=t)}async _performAuth(e=null){let t;t=e||(this.accessToken?await this.accessToken():this.accessTokenValue),this.accessTokenValue!=t&&(this.accessTokenValue=t,this.channels.forEach((e=>{const s={access_token:t,version:"realtime-js/2.15.5"};t&&e.updateJoinPayload(s),e.joinedOnce&&e._isJoined()&&e._push(o.access_token,{access_token:t})})))}async _waitForAuthIfNeeded(){this._authPromise&&await this._authPromise}_setAuthSafely(e="general"){this.setAuth().catch((t=>{this.log("error",`error setting auth in ${e}`,t)}))}_triggerStateCallbacks(e,t){try{this.stateChangeCallbacks[e].forEach((s=>{try{s(t)}catch(t){this.log("error",`error in ${e} callback`,t)}}))}catch(t){this.log("error",`error triggering ${e} callbacks`,t)}}_setupReconnectionTimer(){this.reconnectTimer=new u((async()=>{setTimeout((async()=>{await this._waitForAuthIfNeeded(),this.isConnected()||this.connect()}),10)}),this.reconnectAfterMs)}_initializeOptions(e){var t,s,r,i,n,o,a,l,c;if(this.transport=null!==(t=null==e?void 0:e.transport)&&void 0!==t?t:null,this.timeout=null!==(s=null==e?void 0:e.timeout)&&void 0!==s?s:1e4,this.heartbeatIntervalMs=null!==(r=null==e?void 0:e.heartbeatIntervalMs)&&void 0!==r?r:25e3,this.worker=null!==(i=null==e?void 0:e.worker)&&void 0!==i&&i,this.accessToken=null!==(n=null==e?void 0:e.accessToken)&&void 0!==n?n:null,this.heartbeatCallback=null!==(o=null==e?void 0:e.heartbeatCallback)&&void 0!==o?o:C,(null==e?void 0:e.params)&&(this.params=e.params),(null==e?void 0:e.logger)&&(this.logger=e.logger),((null==e?void 0:e.logLevel)||(null==e?void 0:e.log_level))&&(this.logLevel=e.logLevel||e.log_level,this.params=Object.assign(Object.assign({},this.params),{log_level:this.logLevel})),this.reconnectAfterMs=null!==(a=null==e?void 0:e.reconnectAfterMs)&&void 0!==a?a:e=>$[e-1]||1e4,this.encode=null!==(l=null==e?void 0:e.encode)&&void 0!==l?l:(e,t)=>t(JSON.stringify(e)),this.decode=null!==(c=null==e?void 0:e.decode)&&void 0!==c?c:this.serializer.decode.bind(this.serializer),this.worker){if("undefined"!=typeof window&&!window.Worker)throw new Error("Web Worker is not supported");this.workerUrl=null==e?void 0:e.workerUrl}}}},623:(e,t,s)=>{s.r(t),s.d(t,{StorageApiError:()=>n,StorageClient:()=>E,StorageError:()=>r,StorageUnknownError:()=>o,isStorageError:()=>i});class r extends Error{constructor(e){super(e),this.__isStorageError=!0,this.name="StorageError"}}function i(e){return"object"==typeof e&&null!==e&&"__isStorageError"in e}class n extends r{constructor(e,t,s){super(e),this.name="StorageApiError",this.status=t,this.statusCode=s}toJSON(){return{name:this.name,message:this.message,status:this.status,statusCode:this.statusCode}}}class o extends r{constructor(e,t){super(e),this.name="StorageUnknownError",this.originalError=t}}const a=e=>{let t;return t=e||("undefined"==typeof fetch?(...e)=>Promise.resolve().then(s.bind(s,907)).then((({default:t})=>t(...e))):fetch),(...e)=>t(...e)},l=e=>{if(Array.isArray(e))return e.map((e=>l(e)));if("function"==typeof e||e!==Object(e))return e;const t={};return Object.entries(e).forEach((([e,s])=>{const r=e.replace(/([-_][a-z])/gi,(e=>e.toUpperCase().replace(/[-_]/g,"")));t[r]=l(s)})),t};var c=function(e,t,s,r){return new(s||(s=Promise))((function(i,n){function o(e){try{l(r.next(e))}catch(e){n(e)}}function a(e){try{l(r.throw(e))}catch(e){n(e)}}function l(e){var t;e.done?i(e.value):(t=e.value,t instanceof s?t:new s((function(e){e(t)}))).then(o,a)}l((r=r.apply(e,t||[])).next())}))};const h=e=>e.msg||e.message||e.error_description||e.error||JSON.stringify(e),u=(e,t,r)=>c(void 0,void 0,void 0,(function*(){const i=yield(a=void 0,l=void 0,c=void 0,u=function*(){return"undefined"==typeof Response?(yield Promise.resolve().then(s.bind(s,907))).Response:Response},new(c||(c=Promise))((function(e,t){function s(e){try{i(u.next(e))}catch(e){t(e)}}function r(e){try{i(u.throw(e))}catch(e){t(e)}}function i(t){var i;t.done?e(t.value):(i=t.value,i instanceof c?i:new c((function(e){e(i)}))).then(s,r)}i((u=u.apply(a,l||[])).next())})));var a,l,c,u;e instanceof i&&!(null==r?void 0:r.noResolveJson)?e.json().then((s=>{const r=e.status||500,i=(null==s?void 0:s.statusCode)||r+"";t(new n(h(s),r,i))})).catch((e=>{t(new o(h(e),e))})):t(new o(h(e),e))})),d=(e,t,s,r)=>{const i={method:e,headers:(null==t?void 0:t.headers)||{}};return"GET"!==e&&r?((e=>{if("object"!=typeof e||null===e)return!1;const t=Object.getPrototypeOf(e);return!(null!==t&&t!==Object.prototype&&null!==Object.getPrototypeOf(t)||Symbol.toStringTag in e||Symbol.iterator in e)})(r)?(i.headers=Object.assign({"Content-Type":"application/json"},null==t?void 0:t.headers),i.body=JSON.stringify(r)):i.body=r,(null==t?void 0:t.duplex)&&(i.duplex=t.duplex),Object.assign(Object.assign({},i),s)):i};function f(e,t,s,r,i,n){return c(this,void 0,void 0,(function*(){return new Promise(((o,a)=>{e(s,d(t,r,i,n)).then((e=>{if(!e.ok)throw e;return(null==r?void 0:r.noResolveJson)?e:e.json()})).then((e=>o(e))).catch((e=>u(e,a,r)))}))}))}function p(e,t,s,r){return c(this,void 0,void 0,(function*(){return f(e,"GET",t,s,r)}))}function g(e,t,s,r,i){return c(this,void 0,void 0,(function*(){return f(e,"POST",t,r,i,s)}))}function v(e,t,s,r,i){return c(this,void 0,void 0,(function*(){return f(e,"PUT",t,r,i,s)}))}function y(e,t,s,r,i){return c(this,void 0,void 0,(function*(){return f(e,"DELETE",t,r,i,s)}))}var w=function(e,t,s,r){return new(s||(s=Promise))((function(i,n){function o(e){try{l(r.next(e))}catch(e){n(e)}}function a(e){try{l(r.throw(e))}catch(e){n(e)}}function l(e){var t;e.done?i(e.value):(t=e.value,t instanceof s?t:new s((function(e){e(t)}))).then(o,a)}l((r=r.apply(e,t||[])).next())}))};const m={limit:100,offset:0,sortBy:{column:"name",order:"asc"}},b={cacheControl:"3600",contentType:"text/plain;charset=UTF-8",upsert:!1};class _{constructor(e,t={},s,r){this.shouldThrowOnError=!1,this.url=e,this.headers=t,this.bucketId=s,this.fetch=a(r)}throwOnError(){return this.shouldThrowOnError=!0,this}uploadOrUpdate(e,t,s,r){return w(this,void 0,void 0,(function*(){try{let i;const n=Object.assign(Object.assign({},b),r);let o=Object.assign(Object.assign({},this.headers),"POST"===e&&{"x-upsert":String(n.upsert)});const a=n.metadata;"undefined"!=typeof Blob&&s instanceof Blob?(i=new FormData,i.append("cacheControl",n.cacheControl),a&&i.append("metadata",this.encodeMetadata(a)),i.append("",s)):"undefined"!=typeof FormData&&s instanceof FormData?(i=s,i.append("cacheControl",n.cacheControl),a&&i.append("metadata",this.encodeMetadata(a))):(i=s,o["cache-control"]=`max-age=${n.cacheControl}`,o["content-type"]=n.contentType,a&&(o["x-metadata"]=this.toBase64(this.encodeMetadata(a)))),(null==r?void 0:r.headers)&&(o=Object.assign(Object.assign({},o),r.headers));const l=this._removeEmptyFolders(t),c=this._getFinalPath(l),h=yield("PUT"==e?v:g)(this.fetch,`${this.url}/object/${c}`,i,Object.assign({headers:o},(null==n?void 0:n.duplex)?{duplex:n.duplex}:{}));return{data:{path:l,id:h.Id,fullPath:h.Key},error:null}}catch(e){if(this.shouldThrowOnError)throw e;if(i(e))return{data:null,error:e};throw e}}))}upload(e,t,s){return w(this,void 0,void 0,(function*(){return this.uploadOrUpdate("POST",e,t,s)}))}uploadToSignedUrl(e,t,s,r){return w(this,void 0,void 0,(function*(){const n=this._removeEmptyFolders(e),o=this._getFinalPath(n),a=new URL(this.url+`/object/upload/sign/${o}`);a.searchParams.set("token",t);try{let e;const t=Object.assign({upsert:b.upsert},r),i=Object.assign(Object.assign({},this.headers),{"x-upsert":String(t.upsert)});return"undefined"!=typeof Blob&&s instanceof Blob?(e=new FormData,e.append("cacheControl",t.cacheControl),e.append("",s)):"undefined"!=typeof FormData&&s instanceof FormData?(e=s,e.append("cacheControl",t.cacheControl)):(e=s,i["cache-control"]=`max-age=${t.cacheControl}`,i["content-type"]=t.contentType),{data:{path:n,fullPath:(yield v(this.fetch,a.toString(),e,{headers:i})).Key},error:null}}catch(e){if(this.shouldThrowOnError)throw e;if(i(e))return{data:null,error:e};throw e}}))}createSignedUploadUrl(e,t){return w(this,void 0,void 0,(function*(){try{let s=this._getFinalPath(e);const i=Object.assign({},this.headers);(null==t?void 0:t.upsert)&&(i["x-upsert"]="true");const n=yield g(this.fetch,`${this.url}/object/upload/sign/${s}`,{},{headers:i}),o=new URL(this.url+n.url),a=o.searchParams.get("token");if(!a)throw new r("No token returned by API");return{data:{signedUrl:o.toString(),path:e,token:a},error:null}}catch(e){if(this.shouldThrowOnError)throw e;if(i(e))return{data:null,error:e};throw e}}))}update(e,t,s){return w(this,void 0,void 0,(function*(){return this.uploadOrUpdate("PUT",e,t,s)}))}move(e,t,s){return w(this,void 0,void 0,(function*(){try{return{data:yield g(this.fetch,`${this.url}/object/move`,{bucketId:this.bucketId,sourceKey:e,destinationKey:t,destinationBucket:null==s?void 0:s.destinationBucket},{headers:this.headers}),error:null}}catch(e){if(this.shouldThrowOnError)throw e;if(i(e))return{data:null,error:e};throw e}}))}copy(e,t,s){return w(this,void 0,void 0,(function*(){try{return{data:{path:(yield g(this.fetch,`${this.url}/object/copy`,{bucketId:this.bucketId,sourceKey:e,destinationKey:t,destinationBucket:null==s?void 0:s.destinationBucket},{headers:this.headers})).Key},error:null}}catch(e){if(this.shouldThrowOnError)throw e;if(i(e))return{data:null,error:e};throw e}}))}createSignedUrl(e,t,s){return w(this,void 0,void 0,(function*(){try{let r=this._getFinalPath(e),i=yield g(this.fetch,`${this.url}/object/sign/${r}`,Object.assign({expiresIn:t},(null==s?void 0:s.transform)?{transform:s.transform}:{}),{headers:this.headers});const n=(null==s?void 0:s.download)?`&download=${!0===s.download?"":s.download}`:"";return i={signedUrl:encodeURI(`${this.url}${i.signedURL}${n}`)},{data:i,error:null}}catch(e){if(this.shouldThrowOnError)throw e;if(i(e))return{data:null,error:e};throw e}}))}createSignedUrls(e,t,s){return w(this,void 0,void 0,(function*(){try{const r=yield g(this.fetch,`${this.url}/object/sign/${this.bucketId}`,{expiresIn:t,paths:e},{headers:this.headers}),i=(null==s?void 0:s.download)?`&download=${!0===s.download?"":s.download}`:"";return{data:r.map((e=>Object.assign(Object.assign({},e),{signedUrl:e.signedURL?encodeURI(`${this.url}${e.signedURL}${i}`):null}))),error:null}}catch(e){if(this.shouldThrowOnError)throw e;if(i(e))return{data:null,error:e};throw e}}))}download(e,t){return w(this,void 0,void 0,(function*(){const s=void 0!==(null==t?void 0:t.transform)?"render/image/authenticated":"object",r=this.transformOptsToQueryString((null==t?void 0:t.transform)||{}),n=r?`?${r}`:"";try{const t=this._getFinalPath(e),r=yield p(this.fetch,`${this.url}/${s}/${t}${n}`,{headers:this.headers,noResolveJson:!0});return{data:yield r.blob(),error:null}}catch(e){if(this.shouldThrowOnError)throw e;if(i(e))return{data:null,error:e};throw e}}))}info(e){return w(this,void 0,void 0,(function*(){const t=this._getFinalPath(e);try{const e=yield p(this.fetch,`${this.url}/object/info/${t}`,{headers:this.headers});return{data:l(e),error:null}}catch(e){if(this.shouldThrowOnError)throw e;if(i(e))return{data:null,error:e};throw e}}))}exists(e){return w(this,void 0,void 0,(function*(){const t=this._getFinalPath(e);try{return yield function(e,t,s){return c(this,void 0,void 0,(function*(){return f(e,"HEAD",t,Object.assign(Object.assign({},s),{noResolveJson:!0}),undefined)}))}(this.fetch,`${this.url}/object/${t}`,{headers:this.headers}),{data:!0,error:null}}catch(e){if(this.shouldThrowOnError)throw e;if(i(e)&&e instanceof o){const t=e.originalError;if([400,404].includes(null==t?void 0:t.status))return{data:!1,error:e}}throw e}}))}getPublicUrl(e,t){const s=this._getFinalPath(e),r=[],i=(null==t?void 0:t.download)?`download=${!0===t.download?"":t.download}`:"";""!==i&&r.push(i);const n=void 0!==(null==t?void 0:t.transform)?"render/image":"object",o=this.transformOptsToQueryString((null==t?void 0:t.transform)||{});""!==o&&r.push(o);let a=r.join("&");return""!==a&&(a=`?${a}`),{data:{publicUrl:encodeURI(`${this.url}/${n}/public/${s}${a}`)}}}remove(e){return w(this,void 0,void 0,(function*(){try{return{data:yield y(this.fetch,`${this.url}/object/${this.bucketId}`,{prefixes:e},{headers:this.headers}),error:null}}catch(e){if(this.shouldThrowOnError)throw e;if(i(e))return{data:null,error:e};throw e}}))}list(e,t,s){return w(this,void 0,void 0,(function*(){try{const r=Object.assign(Object.assign(Object.assign({},m),t),{prefix:e||""});return{data:yield g(this.fetch,`${this.url}/object/list/${this.bucketId}`,r,{headers:this.headers},s),error:null}}catch(e){if(this.shouldThrowOnError)throw e;if(i(e))return{data:null,error:e};throw e}}))}listV2(e,t){return w(this,void 0,void 0,(function*(){try{const s=Object.assign({},e);return{data:yield g(this.fetch,`${this.url}/object/list-v2/${this.bucketId}`,s,{headers:this.headers},t),error:null}}catch(e){if(this.shouldThrowOnError)throw e;if(i(e))return{data:null,error:e};throw e}}))}encodeMetadata(e){return JSON.stringify(e)}toBase64(e){return"undefined"!=typeof Buffer?Buffer.from(e).toString("base64"):btoa(e)}_getFinalPath(e){return`${this.bucketId}/${e.replace(/^\/+/,"")}`}_removeEmptyFolders(e){return e.replace(/^\/|\/$/g,"").replace(/\/+/g,"/")}transformOptsToQueryString(e){const t=[];return e.width&&t.push(`width=${e.width}`),e.height&&t.push(`height=${e.height}`),e.resize&&t.push(`resize=${e.resize}`),e.format&&t.push(`format=${e.format}`),e.quality&&t.push(`quality=${e.quality}`),t.join("&")}}const k={"X-Client-Info":"storage-js/2.12.1"};var S=function(e,t,s,r){return new(s||(s=Promise))((function(i,n){function o(e){try{l(r.next(e))}catch(e){n(e)}}function a(e){try{l(r.throw(e))}catch(e){n(e)}}function l(e){var t;e.done?i(e.value):(t=e.value,t instanceof s?t:new s((function(e){e(t)}))).then(o,a)}l((r=r.apply(e,t||[])).next())}))};class T{constructor(e,t={},s,r){this.shouldThrowOnError=!1;const i=new URL(e);(null==r?void 0:r.useNewHostname)&&/supabase\.(co|in|red)$/.test(i.hostname)&&!i.hostname.includes("storage.supabase.")&&(i.hostname=i.hostname.replace("supabase.","storage.supabase.")),this.url=i.href,this.headers=Object.assign(Object.assign({},k),t),this.fetch=a(s)}throwOnError(){return this.shouldThrowOnError=!0,this}listBuckets(){return S(this,void 0,void 0,(function*(){try{return{data:yield p(this.fetch,`${this.url}/bucket`,{headers:this.headers}),error:null}}catch(e){if(this.shouldThrowOnError)throw e;if(i(e))return{data:null,error:e};throw e}}))}getBucket(e){return S(this,void 0,void 0,(function*(){try{return{data:yield p(this.fetch,`${this.url}/bucket/${e}`,{headers:this.headers}),error:null}}catch(e){if(this.shouldThrowOnError)throw e;if(i(e))return{data:null,error:e};throw e}}))}createBucket(e,t={public:!1}){return S(this,void 0,void 0,(function*(){try{return{data:yield g(this.fetch,`${this.url}/bucket`,{id:e,name:e,type:t.type,public:t.public,file_size_limit:t.fileSizeLimit,allowed_mime_types:t.allowedMimeTypes},{headers:this.headers}),error:null}}catch(e){if(this.shouldThrowOnError)throw e;if(i(e))return{data:null,error:e};throw e}}))}updateBucket(e,t){return S(this,void 0,void 0,(function*(){try{return{data:yield v(this.fetch,`${this.url}/bucket/${e}`,{id:e,name:e,public:t.public,file_size_limit:t.fileSizeLimit,allowed_mime_types:t.allowedMimeTypes},{headers:this.headers}),error:null}}catch(e){if(this.shouldThrowOnError)throw e;if(i(e))return{data:null,error:e};throw e}}))}emptyBucket(e){return S(this,void 0,void 0,(function*(){try{return{data:yield g(this.fetch,`${this.url}/bucket/${e}/empty`,{},{headers:this.headers}),error:null}}catch(e){if(this.shouldThrowOnError)throw e;if(i(e))return{data:null,error:e};throw e}}))}deleteBucket(e){return S(this,void 0,void 0,(function*(){try{return{data:yield y(this.fetch,`${this.url}/bucket/${e}`,{},{headers:this.headers}),error:null}}catch(e){if(this.shouldThrowOnError)throw e;if(i(e))return{data:null,error:e};throw e}}))}}class E extends T{constructor(e,t={},s,r){super(e,t,s,r)}from(e){return new _(this.url,this.headers,e,this.fetch)}}},787:function(e,t,s){var r=this&&this.__awaiter||function(e,t,s,r){return new(s||(s=Promise))((function(i,n){function o(e){try{l(r.next(e))}catch(e){n(e)}}function a(e){try{l(r.throw(e))}catch(e){n(e)}}function l(e){var t;e.done?i(e.value):(t=e.value,t instanceof s?t:new s((function(e){e(t)}))).then(o,a)}l((r=r.apply(e,t||[])).next())}))};Object.defineProperty(t,"__esModule",{value:!0});const i=s(227),n=s(279),o=s(830),a=s(623),l=s(985),c=s(720),h=s(793),u=s(689);t.default=class{constructor(e,t,s){var r,i,o;this.supabaseUrl=e,this.supabaseKey=t;const u=(0,h.validateSupabaseUrl)(e);if(!t)throw new Error("supabaseKey is required.");this.realtimeUrl=new URL("realtime/v1",u),this.realtimeUrl.protocol=this.realtimeUrl.protocol.replace("http","ws"),this.authUrl=new URL("auth/v1",u),this.storageUrl=new URL("storage/v1",u),this.functionsUrl=new URL("functions/v1",u);const d=`sb-${u.hostname.split(".")[0]}-auth-token`,f={db:l.DEFAULT_DB_OPTIONS,realtime:l.DEFAULT_REALTIME_OPTIONS,auth:Object.assign(Object.assign({},l.DEFAULT_AUTH_OPTIONS),{storageKey:d}),global:l.DEFAULT_GLOBAL_OPTIONS},p=(0,h.applySettingDefaults)(null!=s?s:{},f);this.storageKey=null!==(r=p.auth.storageKey)&&void 0!==r?r:"",this.headers=null!==(i=p.global.headers)&&void 0!==i?i:{},p.accessToken?(this.accessToken=p.accessToken,this.auth=new Proxy({},{get:(e,t)=>{throw new Error(`@supabase/supabase-js: Supabase Client is configured with the accessToken option, accessing supabase.auth.${String(t)} is not possible`)}})):this.auth=this._initSupabaseAuthClient(null!==(o=p.auth)&&void 0!==o?o:{},this.headers,p.global.fetch),this.fetch=(0,c.fetchWithAuth)(t,this._getAccessToken.bind(this),p.global.fetch),this.realtime=this._initRealtimeClient(Object.assign({headers:this.headers,accessToken:this._getAccessToken.bind(this)},p.realtime)),this.rest=new n.PostgrestClient(new URL("rest/v1",u).href,{headers:this.headers,schema:p.db.schema,fetch:this.fetch}),this.storage=new a.StorageClient(this.storageUrl.href,this.headers,this.fetch,null==s?void 0:s.storage),p.accessToken||this._listenForAuthEvents()}get functions(){return new i.FunctionsClient(this.functionsUrl.href,{headers:this.headers,customFetch:this.fetch})}from(e){return this.rest.from(e)}schema(e){return this.rest.schema(e)}rpc(e,t={},s={}){return this.rest.rpc(e,t,s)}channel(e,t={config:{}}){return this.realtime.channel(e,t)}getChannels(){return this.realtime.getChannels()}removeChannel(e){return this.realtime.removeChannel(e)}removeAllChannels(){return this.realtime.removeAllChannels()}_getAccessToken(){var e,t;return r(this,void 0,void 0,(function*(){if(this.accessToken)return yield this.accessToken();const{data:s}=yield this.auth.getSession();return null!==(t=null===(e=s.session)||void 0===e?void 0:e.access_token)&&void 0!==t?t:this.supabaseKey}))}_initSupabaseAuthClient({autoRefreshToken:e,persistSession:t,detectSessionInUrl:s,storage:r,userStorage:i,storageKey:n,flowType:o,lock:a,debug:l},c,h){const d={Authorization:`Bearer ${this.supabaseKey}`,apikey:`${this.supabaseKey}`};return new u.SupabaseAuthClient({url:this.authUrl.href,headers:Object.assign(Object.assign({},d),c),storageKey:n,autoRefreshToken:e,persistSession:t,detectSessionInUrl:s,storage:r,userStorage:i,flowType:o,lock:a,debug:l,fetch:h,hasCustomAuthorizationHeader:Object.keys(this.headers).some((e=>"authorization"===e.toLowerCase()))})}_initRealtimeClient(e){return new o.RealtimeClient(this.realtimeUrl.href,Object.assign(Object.assign({},e),{params:Object.assign({apikey:this.supabaseKey},null==e?void 0:e.params)}))}_listenForAuthEvents(){return this.auth.onAuthStateChange(((e,t)=>{this._handleTokenChanged(e,"CLIENT",null==t?void 0:t.access_token)}))}_handleTokenChanged(e,t,s){"TOKEN_REFRESHED"!==e&&"SIGNED_IN"!==e||this.changedAccessToken===s?"SIGNED_OUT"===e&&(this.realtime.setAuth(),"STORAGE"==t&&this.auth.signOut(),this.changedAccessToken=void 0):this.changedAccessToken=s}}},440:function(e,t,s){var r=this&&this.__createBinding||(Object.create?function(e,t,s,r){void 0===r&&(r=s);var i=Object.getOwnPropertyDescriptor(t,s);i&&!("get"in i?!t.__esModule:i.writable||i.configurable)||(i={enumerable:!0,get:function(){return t[s]}}),Object.defineProperty(e,r,i)}:function(e,t,s,r){void 0===r&&(r=s),e[r]=t[s]}),i=this&&this.__exportStar||function(e,t){for(var s in e)"default"===s||Object.prototype.hasOwnProperty.call(t,s)||r(t,e,s)},n=this&&this.__importDefault||function(e){return e&&e.__esModule?e:{default:e}};Object.defineProperty(t,"__esModule",{value:!0}),t.createClient=t.SupabaseClient=t.FunctionRegion=t.FunctionsError=t.FunctionsRelayError=t.FunctionsFetchError=t.FunctionsHttpError=t.PostgrestError=void 0;const o=n(s(787));i(s(745),t);var a=s(279);Object.defineProperty(t,"PostgrestError",{enumerable:!0,get:function(){return a.PostgrestError}});var l=s(227);Object.defineProperty(t,"FunctionsHttpError",{enumerable:!0,get:function(){return l.FunctionsHttpError}}),Object.defineProperty(t,"FunctionsFetchError",{enumerable:!0,get:function(){return l.FunctionsFetchError}}),Object.defineProperty(t,"FunctionsRelayError",{enumerable:!0,get:function(){return l.FunctionsRelayError}}),Object.defineProperty(t,"FunctionsError",{enumerable:!0,get:function(){return l.FunctionsError}}),Object.defineProperty(t,"FunctionRegion",{enumerable:!0,get:function(){return l.FunctionRegion}}),i(s(830),t);var c=s(787);Object.defineProperty(t,"SupabaseClient",{enumerable:!0,get:function(){return n(c).default}}),t.createClient=(e,t,s)=>new o.default(e,t,s),function(){if("undefined"!=typeof window)return!1;if("undefined"==typeof process)return!1;const e=process.version;if(null==e)return!1;const t=e.match(/^v(\d+)\./);return!!t&&parseInt(t[1],10)<=18}()&&console.warn("⚠️  Node.js 18 and below are deprecated and will no longer be supported in future versions of @supabase/supabase-js. Please upgrade to Node.js 20 or later. For more information, visit: https://github.com/orgs/supabase/discussions/37217")},689:(e,t,s)=>{Object.defineProperty(t,"__esModule",{value:!0}),t.SupabaseAuthClient=void 0;const r=s(745);class i extends r.AuthClient{constructor(e){super(e)}}t.SupabaseAuthClient=i},985:(e,t,s)=>{Object.defineProperty(t,"__esModule",{value:!0}),t.DEFAULT_REALTIME_OPTIONS=t.DEFAULT_AUTH_OPTIONS=t.DEFAULT_DB_OPTIONS=t.DEFAULT_GLOBAL_OPTIONS=t.DEFAULT_HEADERS=void 0;const r=s(560);let i="";i="undefined"!=typeof Deno?"deno":"undefined"!=typeof document?"web":"undefined"!=typeof navigator&&"ReactNative"===navigator.product?"react-native":"node",t.DEFAULT_HEADERS={"X-Client-Info":`supabase-js-${i}/${r.version}`},t.DEFAULT_GLOBAL_OPTIONS={headers:t.DEFAULT_HEADERS},t.DEFAULT_DB_OPTIONS={schema:"public"},t.DEFAULT_AUTH_OPTIONS={autoRefreshToken:!0,persistSession:!0,detectSessionInUrl:!0,flowType:"implicit"},t.DEFAULT_REALTIME_OPTIONS={}},720:function(e,t,s){var r=this&&this.__createBinding||(Object.create?function(e,t,s,r){void 0===r&&(r=s);var i=Object.getOwnPropertyDescriptor(t,s);i&&!("get"in i?!t.__esModule:i.writable||i.configurable)||(i={enumerable:!0,get:function(){return t[s]}}),Object.defineProperty(e,r,i)}:function(e,t,s,r){void 0===r&&(r=s),e[r]=t[s]}),i=this&&this.__setModuleDefault||(Object.create?function(e,t){Object.defineProperty(e,"default",{enumerable:!0,value:t})}:function(e,t){e.default=t}),n=this&&this.__importStar||function(e){if(e&&e.__esModule)return e;var t={};if(null!=e)for(var s in e)"default"!==s&&Object.prototype.hasOwnProperty.call(e,s)&&r(t,e,s);return i(t,e),t},o=this&&this.__awaiter||function(e,t,s,r){return new(s||(s=Promise))((function(i,n){function o(e){try{l(r.next(e))}catch(e){n(e)}}function a(e){try{l(r.throw(e))}catch(e){n(e)}}function l(e){var t;e.done?i(e.value):(t=e.value,t instanceof s?t:new s((function(e){e(t)}))).then(o,a)}l((r=r.apply(e,t||[])).next())}))};Object.defineProperty(t,"__esModule",{value:!0}),t.fetchWithAuth=t.resolveHeadersConstructor=t.resolveFetch=void 0;const a=n(s(907));t.resolveFetch=e=>{let t;return t=e||("undefined"==typeof fetch?a.default:fetch),(...e)=>t(...e)},t.resolveHeadersConstructor=()=>"undefined"==typeof Headers?a.Headers:Headers,t.fetchWithAuth=(e,s,r)=>{const i=(0,t.resolveFetch)(r),n=(0,t.resolveHeadersConstructor)();return(t,r)=>o(void 0,void 0,void 0,(function*(){var o;const a=null!==(o=yield s())&&void 0!==o?o:e;let l=new n(null==r?void 0:r.headers);return l.has("apikey")||l.set("apikey",e),l.has("Authorization")||l.set("Authorization",`Bearer ${a}`),i(t,Object.assign(Object.assign({},r),{headers:l}))}))}},793:function(e,t){var s=this&&this.__awaiter||function(e,t,s,r){return new(s||(s=Promise))((function(i,n){function o(e){try{l(r.next(e))}catch(e){n(e)}}function a(e){try{l(r.throw(e))}catch(e){n(e)}}function l(e){var t;e.done?i(e.value):(t=e.value,t instanceof s?t:new s((function(e){e(t)}))).then(o,a)}l((r=r.apply(e,t||[])).next())}))};function r(e){return e.endsWith("/")?e:e+"/"}Object.defineProperty(t,"__esModule",{value:!0}),t.validateSupabaseUrl=t.applySettingDefaults=t.isBrowser=t.ensureTrailingSlash=t.uuid=void 0,t.uuid=function(){return"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,(function(e){var t=16*Math.random()|0;return("x"==e?t:3&t|8).toString(16)}))},t.ensureTrailingSlash=r,t.isBrowser=()=>"undefined"!=typeof window,t.applySettingDefaults=function(e,t){var r,i;const{db:n,auth:o,realtime:a,global:l}=e,{db:c,auth:h,realtime:u,global:d}=t,f={db:Object.assign(Object.assign({},c),n),auth:Object.assign(Object.assign({},h),o),realtime:Object.assign(Object.assign({},u),a),storage:{},global:Object.assign(Object.assign(Object.assign({},d),l),{headers:Object.assign(Object.assign({},null!==(r=null==d?void 0:d.headers)&&void 0!==r?r:{}),null!==(i=null==l?void 0:l.headers)&&void 0!==i?i:{})}),accessToken:()=>s(this,void 0,void 0,(function*(){return""}))};return e.accessToken?f.accessToken=e.accessToken:delete f.accessToken,f},t.validateSupabaseUrl=function(e){const t=null==e?void 0:e.trim();if(!t)throw new Error("supabaseUrl is required.");if(!t.match(/^https?:\/\//i))throw new Error("Invalid supabaseUrl: Must be a valid HTTP or HTTPS URL.");try{return new URL(r(t))}catch(e){throw Error("Invalid supabaseUrl: Provided URL is malformed.")}}},560:(e,t)=>{Object.defineProperty(t,"__esModule",{value:!0}),t.version=void 0,t.version="2.57.4"}},t={};function s(r){var i=t[r];if(void 0!==i)return i.exports;var n=t[r]={exports:{}};return e[r].call(n.exports,n,n.exports,s),n.exports}return s.d=(e,t)=>{for(var r in t)s.o(t,r)&&!s.o(e,r)&&Object.defineProperty(e,r,{enumerable:!0,get:t[r]})},s.g=function(){if("object"==typeof globalThis)return globalThis;try{return this||new Function("return this")()}catch(e){if("object"==typeof window)return window}}(),s.o=(e,t)=>Object.prototype.hasOwnProperty.call(e,t),s.r=e=>{"undefined"!=typeof Symbol&&Symbol.toStringTag&&Object.defineProperty(e,Symbol.toStringTag,{value:"Module"}),Object.defineProperty(e,"__esModule",{value:!0})},s(440)})()));
+return module.exports;})();
+/* Inserted in the stock confirmation module, which owns the current account and agency. */
+let stockDeltaFlight = false;
+let stockDeltaScope = null;
+let stockDeltaCursor = '';
+let stockDeltaAfter = null;
+
+async function refreshStockDelta() {
+ const who = actor();
+ const a = agency();
+ const route = typeof page === 'undefined' ? '' : page;
+ if (!who || !a || document.hidden || navigator.onLine === false ||
+     !['sales', 'stock'].includes(route) || stockDeltaFlight || busy || reading ||
+     activeProductForm120() || !Array.isArray(db.products)) return;
+
+ const epoch = Number(localStorage.getItem('lp_data_generation_v39') || db._lpDataGeneration);
+ if (!Number.isSafeInteger(epoch) || epoch < 1) return;
+ const scope = {who, a, epoch};
+ if (stockDeltaScope?.who !== who || stockDeltaScope.a !== a || stockDeltaScope.epoch !== epoch) {
+  stockDeltaScope = scope;
+  stockDeltaCursor = '';
+  stockDeltaAfter = null;
+ }
+ const live = () => actor() === who && agency() === a && page === route &&
+   Number(localStorage.getItem('lp_data_generation_v39') || db._lpDataGeneration) === epoch &&
+   !document.hidden && !busy && !reading && !activeProductForm120();
+ const initial = new Map(db.products.filter(p => n(p.agency) === n(a))
+   .map(p => [s(p.id), {row:p, quantity:p.stock, lot:p.lot}]));
+ if (!initial.size) return;
+
+ stockDeltaFlight = true;
+ try {
+  const token = await window.lpGetSessionTokenV16();
+  if (!token || !live()) return;
+  const base = SUPABASE.url.replace(/\/$/, '');
+  const query = new URLSearchParams({
+   select: 'agence_id,produit_ref,lot,stock,updated_at',
+   agence_id: 'eq.' + a,
+   order: 'updated_at.asc,produit_ref.asc',
+   limit: '1000'
+  });
+  if (stockDeltaAfter) {
+   const [stamp, ref] = stockDeltaAfter.map(value => '"' + String(value).replace(/["\\]/g, '\\$&') + '"');
+   query.set('or', '(updated_at.gt.' + stamp + ',and(updated_at.eq.' + stamp + ',produit_ref.gt.' + ref + '))');
+  } else if (stockDeltaCursor) query.set('updated_at', 'gte.' + stockDeltaCursor);
+  const response = await fetch(base + '/rest/v1/lp_stock_central?' + query, {
+   headers: {apikey:SUPABASE.key, Authorization:'Bearer '+token, 'x-lp-data-generation':String(epoch)},
+   cache:'no-store'
+  });
+  if (!response.ok) return;
+  const rows = await response.json();
+  if (!live() || !Array.isArray(rows)) return;
+  const current = new Map(db.products.filter(p => n(p.agency) === n(a)).map(p => [s(p.id), p]));
+  let changed = false;
+  let skippedConcurrent = false;
+  for (const row of rows) {
+   if (n(row.agence_id) !== n(a) || !Number.isSafeInteger(row.stock) || row.stock < 0) continue;
+   const id = s(row.produit_ref), p = current.get(id), before = initial.get(id);
+   if (!p || !before || s(p.lot) !== s(row.lot)) continue;
+   if (before.row !== p || before.lot !== p.lot || before.quantity !== p.stock) {
+    skippedConcurrent = true;
+    continue;
+   }
+   if (p.stock !== row.stock) {p.stock = row.stock;changed = true;}
+  }
+  const last = rows.at(-1);
+  const stamp = Date.parse(last?.updated_at);
+  if (skippedConcurrent) {
+   stockDeltaAfter = null;
+  } else if (rows.length === 1000 && Number.isFinite(stamp)) {
+   stockDeltaAfter = [last.updated_at, last.produit_ref];
+  } else {
+   const lastStamp = Number.isFinite(stamp) ? stamp : Date.parse(stockDeltaAfter?.[0]);
+   stockDeltaAfter = null;
+   if (Number.isFinite(lastStamp)) {
+    // Keep a brief overlap for concurrent transactions while reading incrementally.
+    stockDeltaCursor = new Date(lastStamp - 5000).toISOString();
+   }
+  }
+  if (changed) {
+   persist();
+   if (route === 'stock' && typeof drawStock === 'function') drawStock(get('stockSearch')?.value || '');
+   if (route === 'sales' && typeof drawProducts === 'function' && get('productGrid')) {
+    drawProducts(get('productSearch')?.value || '');
+   }
+  }
+ } catch (error) {
+  console.warn('Stock central : lecture non confirmée', error.message);
+ } finally {
+  stockDeltaFlight = false;
+ }
+}
+
+
+window.addEventListener('online', refreshStockDelta);
+/* Inserted beside refreshStockDelta in the stock confirmation module. */
+let stockRealtime = null;
+let stockRealtimeClient = null;
+let stockRealtimeRetryAt = 0;
+
+function liveStockScope() {
+ const who = actor();
+ const a = agency();
+ const route = typeof page === 'undefined' ? '' : page;
+ if (!who || !['kamina', 'centre'].includes(a) || document.hidden ||
+     navigator.onLine === false || !['sales', 'stock'].includes(route)) return null;
+ return {who, a};
+}
+
+function endStockRealtime() {
+ const session = stockRealtime;
+ stockRealtime = null;
+ if (!session) return;
+ clearTimeout(session.refreshTimer);
+ if (session.channel) void stockRealtimeClient.removeChannel(session.channel).catch(()=>{});
+}
+
+function queueStockRealtimeRead(session) {
+ if (stockRealtime !== session || session.refreshTimer) return;
+ session.refreshTimer = setTimeout(async () => {
+  session.refreshTimer = null;
+  if (stockRealtime !== session) return;
+  const scope = liveStockScope();
+  if (!scope || scope.who !== session.who || scope.a !== session.a) return;
+  if (stockDeltaFlight || busy || reading || activeProductForm120()) {
+   queueStockRealtimeRead(session);
+   return;
+  }
+  await refreshStockDelta();
+ }, 300);
+}
+
+async function syncStockRealtime() {
+ const scope = liveStockScope();
+ if (!scope || stockRealtime?.who !== scope.who || stockRealtime.a !== scope.a) {
+  endStockRealtime();
+ }
+ if (!scope || stockRealtime || Date.now() < stockRealtimeRetryAt) return;
+ const session = {...scope, subscribed:false, channel:null, refreshTimer:null};
+ stockRealtime = session;
+ try {
+  const token = await window.lpGetSessionTokenV16();
+  const active = liveStockScope();
+  if (!token || stockRealtime !== session || !active ||
+      active.who !== scope.who || active.a !== scope.a) throw Error('Session stock indisponible');
+  stockRealtimeClient ||= lpStockRealtimeSdk.createClient(SUPABASE.url, SUPABASE.key, {
+   auth:{persistSession:false, autoRefreshToken:false, detectSessionInUrl:false}
+  });
+  await stockRealtimeClient.realtime.setAuth(token);
+  if (stockRealtime !== session) return;
+  session.channel = stockRealtimeClient.channel('lp-stock-' + scope.a)
+   .on('postgres_changes', {
+    event:'UPDATE', schema:'public', table:'lp_stock_central', filter:'agence_id=eq.' + scope.a
+   }, () => queueStockRealtimeRead(session))
+   .subscribe(status => {
+    if (stockRealtime !== session) return;
+    session.subscribed = status === 'SUBSCRIBED';
+    if (session.subscribed) queueStockRealtimeRead(session);
+    if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+     stockRealtimeRetryAt = Date.now() + 20000;
+     endStockRealtime();
+    }
+   });
+ } catch {
+  if (stockRealtime === session) {
+   stockRealtimeRetryAt = Date.now() + 20000;
+   endStockRealtime();
+  }
+ }
+}
+
+setInterval(syncStockRealtime, 2000);
+let stockSafetyTick = 0;
+setInterval(() => {
+ // The periodic read remains available if Realtime is disabled or disconnected.
+ stockSafetyTick = (stockSafetyTick + 1) % 6;
+ if (!stockRealtime?.subscribed || stockSafetyTick === 0) void refreshStockDelta();
+}, 20000);
+document.addEventListener('visibilitychange', syncStockRealtime);
+window.addEventListener('offline', syncStockRealtime);
+window.addEventListener('online', syncStockRealtime);
+
+ window.lpStockConfirmedV79={read,saveProduct,duplicate,installRows,boot,open,formState120};
 })();
 
 
@@ -149401,8 +149881,13 @@ function addExpense(button){
  say('Dépense enregistrée localement. Confirmation en cours.');mount();flush();
 }
 async function presence(){
- const who=user(),data=await rpc('lp_read_state_v32',{});if(who!==user())return;
- const remote=data?.[0]?.contenu;if(!remote)throw Error('Lecture non confirmée');
+ // LP_V128_OPERATIONS_PROJECTED_READ: same generation-checked RPC, sales and expenses only.
+ const who=user(),a=agency();
+ const fields=['sales','expenses'];
+ const data=await rpc('lp_read_state_v32?select='+encodeURIComponent(fields.map(k=>k+':contenu->'+k).join(',')),{});
+ if(who!==user()||a!==agency())return;
+ const remote=Array.isArray(data)&&data.length===1?data[0]:null;
+ if(!remote||!fields.every(k=>Object.prototype.hasOwnProperty.call(remote,k)&&(remote[k]===null||Array.isArray(remote[k]))))throw Error('Lecture non confirmée');
  for(const [field,type] of [['sales','Vente'],['expenses','Dépense']]){
   const local=new Map((db[field]||[]).map(r=>[key(r),r]));
   for(const r of remote[field]||[]){if(!visible(r))continue;const l=local.get(key(r));if(l&&signature(type,l)===signature(type,r))ack(type,l);if(!l&&r.id){db[field].push(r);ack(type,r);}}
@@ -149534,6 +150019,860 @@ window.lpV80={stamp,dateTime,opTime,csv,csvCell,currency,signature,detailRows,mo
 })();
 
 /* LP_V86_STOCK_DOCUMENT_SCROLL: update rows without rebuilding the table or search input. */
+/* LP_V109_EXPIRY_ALERT_START */
+(function(){
+ 'use strict';
+ const labels={expired:'PÉRIMÉ — isoler le lot',today:'ÉCHÉANCE AUJOURD’HUI — vérifier',soon:'Péremption ≤ 30 jours',watch:'Péremption ≤ 90 jours',unknown:'Date à vérifier'};
+ const colors={expired:'#991b1b',today:'#991b1b',soon:'#9a3412',watch:'#854d0e',unknown:'#475569'};
+ const backgrounds={expired:'#fee2e2',today:'#fee2e2',soon:'#ffedd5',watch:'#fef9c3',unknown:'#e2e8f0'};
+ const formatter=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Lubumbashi',year:'numeric',month:'2-digit',day:'2-digit'});
+ function dayNumber(s){
+   if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;
+   const t=Date.parse(s+'T00:00:00Z');
+   return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===s?t/86400000:null;
+ }
+ function today(){const p=Object.fromEntries(formatter.formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;}
+ function status(expiry,stock,day=today()){
+   if(!(Number(stock)>0))return 'empty';
+   const e=dayNumber(expiry),d=dayNumber(day);
+   if(e===null||d===null)return 'unknown';
+   const n=e-d;
+   return n<0?'expired':n===0?'today':n<=30?'soon':n<=90?'watch':'valid';
+ }
+ function paint(row,kind,label){
+   if(!row||!row.cells[0])return;
+   let badge=row.cells[0].querySelector('[data-lp109-alert]');
+   if(!label){if(badge)badge.remove();return;}
+   if(!badge){badge=document.createElement('div');badge.dataset.lp109Alert='1';row.cells[0].append(badge);}
+   if(badge.textContent!==label)badge.textContent=label;
+   if(badge.dataset.kind===kind)return;
+   badge.dataset.kind=kind;
+   badge.style.cssText='display:block!important;width:fit-content;max-width:100%;margin:4px 0 1px;padding:3px 6px;border-radius:6px;font-size:11px!important;font-weight:700!important;line-height:1.3!important;white-space:normal!important;overflow-wrap:anywhere!important;';
+   badge.style.setProperty('color',colors[kind],'important');badge.style.setProperty('background-color',backgrounds[kind],'important');
+ }
+ function lot(row,p,day){
+   const k=status(p.expiry,p.stock,day);paint(row,k,labels[k]);
+   const a=String(p.agency||(typeof currentAgency==='undefined'?'':currentAgency)).trim().toLowerCase();
+   if(Number(p.stock)>0&&read114(a,generation114())?.rows.some(r=>r.ref===String(p.id)))paint(row,'expired','VENTE BLOQUÉE LOCALEMENT — protection reçue');
+   const cell=row?.cells?.[5];
+   if(!cell)return;
+   const color=colors[k]||'#000000';
+   cell.dataset.lp109ExpiryKind=k;
+   if(cell.style.getPropertyValue('color')!==color||cell.style.getPropertyPriority('color')!=='important')cell.style.setProperty('color',color,'important');
+   cell.style.setProperty('font-weight',k==='valid'||k==='empty'?'400':'700','important');
+ }
+ function group(row,ps,day){
+   const counts={expired:0,today:0,soon:0,watch:0,unknown:0};
+   for(const p of ps){const k=status(p.expiry,p.stock,day);if(k in counts)counts[k]++;}
+   const parts=[],order=['expired','today','soon','watch','unknown'];
+   const names={expired:'périmé(s) — isoler',today:'à échéance aujourd’hui',soon:'≤ 30 j',watch:'31–90 j',unknown:'date(s) à vérifier'};
+   for(const k of order)if(counts[k])parts.push(counts[k]+' lot(s) '+names[k]);
+   paint(row,order.find(k=>counts[k]>0),parts.join(' · '));
+ }
+ /* LP_V111_DRAFT_ACTIONS — NO SERVER WRITE, NO SALE BLOCK */
+ const drafts111=new Map();
+ let scope111='';
+ function identity111(p){
+   const a=String(p.agency??'').trim().toLowerCase(),r=String(p.ref??'').trim(),l=String(p.rawLot??'').trim();
+   return a&&r&&l?JSON.stringify([a,r,l]):null;
+ }
+ function record111(p,action){
+   const k=identity111(p);
+   if(!k||!(Number.isSafeInteger(p.qty)&&p.qty>0))return false;
+   const prior=drafts111.get(k);
+   if(action==='withdraw'&&(!prior||prior.action!=='quarantine'||prior.qty!==p.qty||prior.expiry!==p.expiry))return false;
+   if(!['suspend','quarantine','withdraw'].includes(action))return false;
+   if(action==='quarantine'&&p.kind!=='expired')return false;
+   drafts111.set(k,{action,qty:p.qty,expiry:p.expiry});
+   return true;
+ }
+ const text111={suspend:'Suspension à demander',quarantine:'Quarantaine à demander',withdraw:'Dossier de retrait à soumettre au DG'};
+ /* LP_V112_REQUEST_TRANSPORT — requests only; no sale block or stock change */
+ const receipts112=new Map(),pending112=new Set();
+ /* LP_V113_DG_DECISIONS */
+ let deciding113=false;
+ const decisionNames113={confirm_instruction:'Instruction confirmée par le DG',verify_date:'Vérification de la date demandée par le DG',review_withdrawal:'Dossier de retrait examiné — aucun retrait réalisé'};
+ const dates113=new Intl.DateTimeFormat('fr-FR',{timeZone:'Africa/Lubumbashi',dateStyle:'short',timeStyle:'short'});
+ function format113(s){const d=new Date(s);return Number.isFinite(d.getTime())?dates113.format(d):String(s||'');}
+ let inbox112={rows:null,message:'',busy:false};
+ function scopeNow112(){
+   const a=typeof currentAgency==='undefined'?'':String(currentAgency||'').trim().toLowerCase();
+   const u=typeof currentUser==='undefined'?'':String(currentUser?.username||currentUser?.id||'').trim();
+   return JSON.stringify([a,u]);
+ }
+ async function rpc112(name,args,scope){
+   if(scopeNow112()!==scope)throw Error('SESSION_CHANGED');
+   if(typeof window.lpGetSessionTokenV16!=='function'||typeof SUPABASE==='undefined')throw Error('SESSION_REQUIRED');
+   const token=await window.lpGetSessionTokenV16();
+   if(!token||scopeNow112()!==scope)throw Error('SESSION_CHANGED');
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+   try{
+     const response=await fetch(String(SUPABASE.url).replace(/\/$/,'')+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:SUPABASE.key,Authorization:'Bearer '+token,'Content-Type':'application/json',...(['lp_withdrawal_v115','lp_activate_hold_v117'].includes(name)&&args.p_generation?{'x-lp-data-generation':String(args.p_generation)}:{})},body:JSON.stringify(args),signal:controller.signal});
+     if(!response.ok)throw Error('REQUEST_NOT_CONFIRMED');
+     const result=await response.json();
+     if(scopeNow112()!==scope)throw Error('SESSION_CHANGED');
+     return result;
+   }finally{clearTimeout(timer);}
+ }
+ function redraw112(scope){if(scopeNow112()===scope&&typeof page!=='undefined'&&page==='stock'&&typeof drawStock==='function')drawStock();}
+ function signature112(p,d){return JSON.stringify([identity111(p),d.action,d.qty,d.expiry]);}
+ function payload112(p,d){return {p_agency:p.agency,p_ref:p.ref.trim(),p_lot:p.rawLot.trim(),p_qty:d.qty,p_reported_expiry:d.expiry,p_action:d.action};}
+ async function submit112(p,d,scope){
+   const sig=signature112(p,d);
+   if(pending112.has(sig)||receipts112.get(sig)?.id||scopeNow112()!==scope)return;
+   pending112.add(sig);receipts112.delete(sig);redraw112(scope);
+   try{
+     const body=payload112(p,d),r=await rpc112('lp_submit_quarantine_v112',body,scope);
+     if(!r||typeof r.id!=='string'||!r.id||r.agency!==body.p_agency||r.product_ref!==body.p_ref||r.lot!==body.p_lot||r.qty!==body.p_qty||r.action!==body.p_action||r.reported_expiry!==body.p_reported_expiry)throw Error('RECEIPT_MISMATCH');
+     if(scopeNow112()===scope)receipts112.set(sig,{id:r.id});
+   }catch(e){if(scopeNow112()===scope)receipts112.set(sig,{error:true});}
+   finally{if(scopeNow112()===scope){pending112.delete(sig);redraw112(scope);}}
+ }
+ async function refresh112(agency,scope){
+   if(inbox112.busy||scopeNow112()!==scope)return;
+   inbox112={rows:null,message:'Lecture du serveur…',busy:true};redraw112(scope);
+   try{
+     const r=await rpc112('lp_list_quarantine_v113',{p_agency:agency},scope);
+     if(!r||typeof r.can_decide!=='boolean'||!Array.isArray(r.rows)||r.rows.length>50||r.rows.some(x=>x.agency!==agency||typeof x.id!=='string'))throw Error('INVALID_INBOX');
+     if(scopeNow112()===scope)inbox112={rows:r.rows,canDecide:r.can_decide,message:'Demandes reçues — 50 dernières. Une décision administrative seule ne bloque pas la vente : activer la protection du lot après vérification physique.',busy:false};
+   }catch(e){if(scopeNow112()===scope)inbox112={rows:null,message:'Lecture non confirmée. Vérifier connexion et activation serveur.',busy:false};}
+   finally{redraw112(scope);}
+ }
+ async function decide113(r,decision,scope){
+   if(deciding113||!inbox112.canDecide||scopeNow112()!==scope||!inbox112.rows?.some(x=>x.id===r.id&&!x.decision))return;
+   if(!window.confirm(decisionNames113[decision]+' ? Lot '+r.lot+' · '+r.qty+' unité(s). Aucun blocage informatique ni déduction de stock.'))return;
+   deciding113=true;inbox112={...inbox112,message:'Décision en cours…'};redraw112(scope);
+   try{
+     const d=await rpc112('lp_decide_quarantine_v113',{p_request:r.id,p_decision:decision},scope);
+     if(!d||d.request_id!==r.id||d.decision!==decision||!d.decided_at)throw Error('DECISION_NOT_CONFIRMED');
+     if(scopeNow112()===scope)inbox112={...inbox112,rows:inbox112.rows.map(x=>x.id===r.id?{...x,decision:d.decision,decided_at:d.decided_at}:x),message:'Décision enregistrée — stock inchangé, vente non bloquée automatiquement.'};
+   }catch(e){if(scopeNow112()===scope)inbox112={...inbox112,message:'Décision non confirmée. Actualiser avant de réessayer.'};}
+   finally{if(scopeNow112()===scope){deciding113=false;redraw112(scope);}}
+ }
+ /* LP_V114_LOCAL_SALE_GUARD */
+ let holdStatus114='';
+ let holdBusy114=false;
+ function generation114(){try{const n=Number(localStorage.getItem('lp_data_generation_v39')||(typeof db==='undefined'?null:db?._lpDataGeneration));return Number.isSafeInteger(n)&&n>0?n:null;}catch{return null;}}
+ function key114(a,n){return 'lp114_hold_cache:'+JSON.stringify([a,n]);}
+ function read114(a,n){
+   if(!a||!Number.isSafeInteger(n)||n<1)return null;
+   try{const x=JSON.parse(localStorage.getItem(key114(a,n))||'null');return x&&x.agency===a&&x.generation===n&&Array.isArray(x.rows)&&x.rows.every(r=>typeof r.ref==='string'&&typeof r.lot==='string')?x:null;}catch{return null;}
+ }
+ function localCheck114(p,a,n,day=today()){
+   const k=status(p.expiry,1,day);
+   if(k==='expired'||k==='today')return 'EXPIRY';
+   if(read114(a,n)?.rows.some(r=>r.ref===String(p.id)))return 'HOLD';
+   return '';
+ }
+ window.lp114LocalCheck=localCheck114;
+ async function refreshHolds114(a,scope){
+   if(holdBusy114||scopeNow112()!==scope)return;
+   holdBusy114=true;holdStatus114='Lecture des protections…';redraw112(scope);
+   try{
+     const n=generation114();if(!n)throw Error('GENERATION_UNAVAILABLE');
+     const r=await rpc112('lp_list_sale_holds_v114',{p_agency:a},scope);
+     if(!r||r.agency!==a||r.generation!==n||generation114()!==n||!Array.isArray(r.rows)||r.rows.some(x=>typeof x.ref!=='string'||typeof x.lot!=='string'))throw Error('INVALID_HOLDS');
+     localStorage.setItem(key114(a,n),JSON.stringify(r));
+     holdStatus114='Protections serveur reçues : '+r.rows.length+' référence(s). Stock physique inchangé.';
+   }catch(e){holdStatus114='Protections non confirmées — cache précédent conservé. Serveur V114 à vérifier.';}
+   finally{holdBusy114=false;redraw112(scope);}
+ }
+ /* LP_V115_WITHDRAWAL_PREVIEW — local estimate only; never modifies stock */
+ const fmt115=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:6});
+ function estimate115(r,p,day=today()){
+   if(!p||r.decision!=='confirm_instruction'||!['suspend','quarantine'].includes(r.action)||String(p.id)!==r.product_ref||String(p.lot||'').trim()!==r.lot)return null;
+   const qty=Number(p.stock),cost=Number(p.cost);
+   if(!Number.isSafeInteger(qty)||qty<=0||qty!==r.qty||!Number.isFinite(cost)||cost<=0||!/^\d{1,12}([.]\d{1,6})?$/.test(String(p.cost))||status(p.expiry,qty,day)!=='expired')return null;
+   return {qty,cost,loss:Math.round(qty*cost*1e6)/1e6,expiry:p.expiry};
+ }
+ window.lp115Estimate=estimate115;
+ /* LP_V116_RETIREMENT_CONFIRMATION */
+ const busy116=new Set(),result116=new Map();
+ let report116=null,reportBusy116=false;
+ function valid116(x,r,n){return x&&x.request_id===r.id&&x.generation===n&&x.agency===r.agency&&x.product_ref===r.product_ref&&x.lot===r.lot&&x.qty===r.qty&&Number.isFinite(Number(x.unit_cost))&&Number(x.unit_cost)>0&&Number.isFinite(Number(x.loss))&&Math.abs(Number(x.loss)-x.qty*Number(x.unit_cost))<0.000001&&typeof x.expiry==='string';}
+ async function withdrawal116(r,scope,commit,confirmation){
+   const n=generation114(),key=JSON.stringify([scope,n,r.id]);
+   if(!n||!inbox112.canDecide||scopeNow112()!==scope||busy116.has(key))return;
+   const previous=result116.get(key),p=previous?.receipt;
+   if(commit&&(!valid116(p,r,n)||p.status!=='preview'))return;
+   let reason=null;
+   if(commit){
+     if(!confirmation||confirmation.accepted!==true||confirmation.qty!==p.qty||confirmation.date!==p.expiry||typeof confirmation.reason!=='string')return;
+     reason=confirmation.reason.trim();if(reason.length<10||reason.length>500)return;
+   }
+   busy116.add(key);result116.set(key,{receipt:p,message:'Vérification serveur…'});redraw112(scope);
+   try{
+     const x=await rpc112('lp_withdrawal_v115',{p_request:r.id,p_generation:n,p_commit:commit,p_qty:commit?p.qty:null,p_cost:commit?Number(p.unit_cost):null,p_expiry:commit?p.expiry:null,p_reason:reason},scope);
+     if(generation114()!==n||!valid116(x,r,n)||!['preview','withdrawn'].includes(x.status)||(commit&&x.status!=='withdrawn'))throw Error('UNCONFIRMED');
+     result116.set(key,{receipt:x,message:x.status==='withdrawn'?'RETRAIT CONFIRMÉ PAR LE SERVEUR — actualiser le stock.':'Estimation serveur confirmée — aucun retrait effectué.'});
+     if(commit&&x.status==='withdrawn'){
+       account118=null;
+       report116=null;summary117=null;
+       // Both are independent read-only reports. Show the confirmed receipt first.
+       redraw112(scope);
+       await Promise.allSettled([loadReport116(r.agency,scope),loadSummary117(scope)]);
+     }
+   }catch(e){result116.set(key,{receipt:null,message:'Opération non confirmée. Vérifier à nouveau au serveur avant toute action. Ne pas modifier le stock manuellement.'});}
+   finally{busy116.delete(key);redraw112(scope);}
+ }
+ async function loadReport116(a,scope){
+   if(reportBusy116||!inbox112.canDecide||scopeNow112()!==scope)return;
+   const n=generation114();if(!n)return;
+   reportBusy116=true;report116={scope,n,message:'Lecture du registre…'};redraw112(scope);
+   try{
+     const x=await rpc112('lp_list_withdrawals_v116',{p_agency:a},scope);
+     if(!x||x.agency!==a||x.generation!==n||generation114()!==n||!Array.isArray(x.rows)||!Number.isSafeInteger(Number(x.count))||!Number.isFinite(Number(x.total_loss)))throw Error('UNCONFIRMED');
+     report116={scope,n,data:x,message:''};
+   }catch(e){report116={scope,n,message:'Registre non confirmé — actualiser après connexion.'};}
+   finally{reportBusy116=false;redraw112(scope);}
+ }
+ /* LP_V117_GENERALIZED_HOLDS */
+ const verification117=new Map(),busy117=new Set();
+ let summary117=null,summaryBusy117=false;
+ async function activate117(r,scope,qty,date){
+   const n=generation114(),key=JSON.stringify([scope,n,r.id]);
+   if(!n||!inbox112.canDecide||scopeNow112()!==scope||busy117.has(key)||r.decision!=='confirm_instruction')return;
+   if(!Number.isSafeInteger(qty)||qty!==r.qty||!/^\d{4}-\d{2}-\d{2}$/.test(date)){verification117.set(key,{message:'Quantité ou date invalide. Vérifier physiquement le lot.'});redraw112(scope);return;}
+   busy117.add(key);verification117.set(key,{message:'Activation en cours…'});redraw112(scope);
+   try{
+     const x=await rpc112('lp_activate_hold_v117',{p_request:r.id,p_generation:n,p_qty:qty,p_expiry:date},scope);
+     if(!x||x.status!=='held'||x.request_id!==r.id||x.agency!==r.agency||x.product_ref!==r.product_ref||x.lot!==r.lot||x.qty!==qty||x.expiry!==date||x.generation!==n||generation114()!==n)throw Error('UNCONFIRMED');
+     verification117.set(key,{confirmed:true,message:'PROTECTION CONFIRMÉE PAR LE SERVEUR — stock physique inchangé.'});
+     await refreshHolds114(r.agency,scope);
+   }catch(e){verification117.set(key,{message:'Activation non confirmée : vérifier date, quantité, décision DG et connexion. Actualiser avant de réessayer.'});}
+   finally{busy117.delete(key);redraw112(scope);}
+ }
+ async function loadSummary117(scope){
+   const n=generation114();if(!n||summaryBusy117||!inbox112.canDecide||scopeNow112()!==scope)return;
+   summaryBusy117=true;summary117={scope,n,message:'Lecture du bilan…'};redraw112(scope);
+   try{
+     const x=await rpc112('lp_loss_summary_v117',{},scope);
+     if(!x||x.generation!==n||generation114()!==n||!Array.isArray(x.rows)||!Number.isFinite(Number(x.total_loss))||!Number.isSafeInteger(Number(x.count))||!x.rows.every(y=>['centre','kamina'].includes(y.agency)&&Number.isFinite(Number(y.loss))&&Number.isSafeInteger(Number(y.count))))throw Error('UNCONFIRMED');
+     summary117={scope,n,data:x};
+   }catch(e){summary117={scope,n,message:'Bilan non confirmé — actualiser après connexion.'};}
+   finally{summaryBusy117=false;redraw112(scope);}
+ }
+ /* LP_V118_ACCOUNTING_LOSSES */
+ let account118=null,accountBusy118=null;
+ /* LP_V119_ACCOUNTING_PREMIUM */
+ let exportBusy119=false;
+ const money119=n=>fmt115.format(Number(n))+' FC';
+ const periods119=[['day','Jour'],['month','Mois à date'],['year','Année à date']];
+ function totals119(x,p){return x.rows.reduce((a,y)=>({loss:a.loss+Number(y[p].loss),qty:a.qty+Number(y[p].qty),count:a.count+Number(y[p].count)}),{loss:0,qty:0,count:0});}
+ function pdf119(x){
+   // ASCII-only PDF operators; offsets and stream length match byte lengths.
+   const ascii=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\u00a0\u202f]/g,' ').replace(/[^\x20-\x7e]/g,'-').replace(/([\\()])/g,'\\$1');
+   let stream='';
+   const tx=(t,x,y,size=11,bold=false,color='0.12 0.17 0.24')=>{stream+='BT '+color+' rg /'+(bold?'F2':'F1')+' '+size+' Tf 1 0 0 1 '+x+' '+y+' Tm ('+ascii(t)+') Tj ET\n';};
+   const rect=(x,y,w,h,c)=>{stream+=c+' rg '+x+' '+y+' '+w+' '+h+' re f\n';};
+   rect(0,750,595,92,'0.06 0.24 0.20');
+   tx('LEADER PHARMA',38,805,20,true,'1 1 1');
+   tx('BILAN DES PERTES DE STOCK - PEREMPTIONS',38,778,12,true,'1 1 1');
+   tx('Date du bilan : '+x.as_of+' | Heure de Lubumbashi (UTC+2)',38,719,11);
+   tx('Exercice actif - cout achat des retraits confirmes',38,699,10);
+   let y=654;
+   for(const [p,label] of periods119){
+     const total=totals119(x,p);
+     rect(38,y-9,519,27,'0.93 0.95 0.96');
+     tx(label,47,y,12,true);tx(money119(total.loss),325,y,13,true,total.loss>0?'0.60 0.10 0.10':'0.12 0.17 0.24');
+     y-=29;
+     tx('Agence',48,y,10,true);tx('Retraits',180,y,10,true);tx('Unites',257,y,10,true);tx('Pertes (FC)',350,y,10,true);y-=19;
+     for(const a of x.rows){tx(a.agency==='centre'?'Centre':'Kamina',48,y);tx(a[p].count,180,y);tx(a[p].qty,257,y);tx(fmt115.format(Number(a[p].loss)),350,y,11,true,Number(a[p].loss)>0?'0.60 0.10 0.10':'0.12 0.17 0.24');y-=21;}
+     tx('Total : '+total.count+' retrait(s) / '+total.qty+' unite(s)',48,y,10);y-=36;
+   }
+   rect(38,y-10,519,32,'0.91 0.96 0.93');tx('Impact direct du retrait sur la caisse : 0 FC',48,y,12,true,'0.08 0.35 0.20');
+   tx('Rapport de gestion - ne pas deduire deux fois ces pertes.',38,65,10);
+   tx('Source : registre serveur des retraits confirmes. Document de synthese.',38,47,9);
+   const objects=[null,'<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>','<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>','<< /Length '+stream.length+' >>\nstream\n'+stream+'endstream'];
+   let pdf='%PDF-1.4\n';const offsets=[0];
+   for(let i=1;i<objects.length;i++){offsets.push(pdf.length);pdf+=i+' 0 obj\n'+objects[i]+'\nendobj\n';}
+   const xref=pdf.length;pdf+='xref\n0 '+objects.length+'\n0000000000 65535 f \n';
+   for(let i=1;i<offsets.length;i++)pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';
+   pdf+='trailer\n<< /Size '+objects.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';return pdf;
+ }
+ async function export119(x,scope,button,status){
+   if(exportBusy119||accountingScope118()!==scope||account118?.data!==x)return;
+   exportBusy119=true;button.disabled=true;status.textContent='Préparation du rapport…';
+   try{
+     const saver=window.Capacitor?.Plugins?.LeaderFile;
+     if(!saver||typeof saver.savePdf!=='function')throw Error('PDF_NATIVE_UNAVAILABLE');
+     const pdf=pdf119(x),filename='Leader-Pharma-Pertes-'+x.as_of+'.pdf';
+     await saver.savePdf({filename,base64:btoa(pdf)});
+     status.textContent='PDF enregistré : '+filename+' — Téléchargements/LeaderPharma.';
+   }catch(e){status.textContent='Enregistrement PDF non confirmé. Vérifiez le service de fichiers Android.';}
+   finally{exportBusy119=false;if(button.isConnected)button.disabled=false;}
+ }
+ const validPeriod118=p=>p&&Number.isSafeInteger(Number(p.count))&&Number(p.count)>=0&&Number.isSafeInteger(Number(p.qty))&&Number(p.qty)>=0&&Number.isFinite(Number(p.loss))&&Number(p.loss)>=0;
+ function accountingScope118(){
+   if(typeof page==='undefined'||page!=='accounting'||typeof currentUser==='undefined'||String(currentUser?.role||'').trim().toLowerCase()!=='dg')return null;
+   return JSON.stringify([scopeNow112(),generation114()]);
+ }
+ function mountAccounting118(){
+   const host=document.getElementById('content'),scope=accountingScope118();
+   let card=document.getElementById('lp118AccountingLosses');
+   // LP_V118_FIX1_ACCOUNTING_OWNER: route and DG are mandatory; heading is a fallback
+   // when a legacy navigation path has not yet attached its route marker.
+   const header=String(document.getElementById('pageTitle')?.textContent||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+   if(!host||!scope||(host.dataset.lp95Route!=='accounting'&&!header.startsWith('comptabilite'))||document.documentElement.getAttribute('data-lp-ui-view')==='menu'){
+     if(card)card.remove();return;
+   }
+   if(card&&card.parentNode!==host){card.remove();card=null;}
+   if(!card){
+     card=document.createElement('section');card.id='lp118AccountingLosses';card.className='card';card.style.cssText='margin:12px 0;overflow-wrap:anywhere;';
+     const title=document.createElement('h3');title.textContent='Pertes de stock — péremptions';title.style.cssText='margin:0 0 8px;color:#14532d;font-size:17px;';card.append(title);
+     const note=document.createElement('p');note.textContent='Retraits confirmés · coût d’achat · exercice actif.';note.style.cssText='font-size:12px;color:#475569;margin:0 0 8px;';card.append(note);
+     const date=document.createElement('input');date.type='date';date.dataset.lp118Date='1';date.setAttribute('aria-label','Date du bilan des pertes');date.style.cssText='width:100%;min-height:44px;';
+     const label=document.createElement('label');label.textContent='Date du bilan (vide : aujourd’hui)';label.append(date);card.append(label);
+     const b=document.createElement('button');b.type='button';b.dataset.lp118Refresh='1';b.textContent='Actualiser les pertes comptables';b.style.cssText='width:100%;min-height:44px;white-space:normal;margin-top:8px;';card.append(b);
+     const content=document.createElement('div');content.dataset.lp118Result='1';content.style.cssText='margin-top:8px;';card.append(content);
+     const back=host.querySelector(':scope > #lpV32AccountingBack');
+     if(back)back.after(card);else host.prepend(card);
+   }
+   const date=card.querySelector('[data-lp118-date]'),b=card.querySelector('[data-lp118-refresh]'),out=card.querySelector('[data-lp118-result]');
+   if(card.dataset.scope!==scope){
+     card.dataset.scope=scope;card.removeAttribute('data-key');date.value='';
+   }
+   date.max=typeof today==='function'?today():'';
+   b.disabled=accountBusy118===scope||!generation114();
+   b.onclick=()=>loadAccounting118(date.value||null,scope);
+   const state=account118?.scope===scope?account118:null;
+   const key=JSON.stringify([scope,state,accountBusy118===scope]);
+   if(card.dataset.key===key)return;
+   card.dataset.key=key;out.replaceChildren();
+   if(!state?.data){out.textContent=state?.message||'Actualiser pour consulter les pertes confirmées au serveur.';return;}
+   const x=state.data;
+   const head=document.createElement('p');head.textContent='Au '+x.as_of+' · Lubumbashi (UTC+2)';head.style.cssText='font-size:12px;color:#475569;margin:6px 0;';out.append(head);
+   for(const [p,label] of periods119){
+     const total=totals119(x,p);
+     const section=document.createElement('div');section.dataset.lp119Period=p;section.style.cssText='border:1px solid #cbd5e1;border-radius:8px;padding:8px;margin:6px 0;background:#fff;';
+     const top=document.createElement('div');top.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;';
+     const title=document.createElement('strong');title.textContent=label;title.style.color='#334155';top.append(title);
+     const amount=document.createElement('strong');amount.dataset.lp119Amount=p;amount.textContent=money119(total.loss);amount.style.cssText='font-size:18px;color:'+(total.loss>0?'#991b1b':'#334155')+';';top.append(amount);section.append(top);
+     const table=document.createElement('table');table.style.cssText='width:100%;table-layout:auto;font-size:12px;margin:5px 0 0;border-collapse:collapse;';
+     for(const y of x.rows){const tr=document.createElement('tr');const cells=[y.agency==='centre'?'Centre':'Kamina',y[p].count+' retrait(s) / '+y[p].qty+' u.',money119(y[p].loss)];cells.forEach((value,i)=>{const td=document.createElement('td');td.textContent=value;td.style.cssText='padding:5px 3px;border-top:1px solid #e2e8f0;white-space:normal;text-align:'+(i===2?'right':'left')+';color:'+(i===2&&Number(y[p].loss)>0?'#991b1b':'#334155')+';';if(i===0||i===2)td.style.fontWeight='700';tr.append(td);});table.append(tr);}
+     section.append(table);out.append(section);
+   }
+   const foot=document.createElement('p');foot.dataset.lp119Cash='1';foot.textContent='Impact direct sur la caisse : 0 FC';foot.style.cssText='background:#ecfdf5;color:#166534;font-weight:700;padding:9px;border-radius:8px;';out.append(foot);
+   const note=document.createElement('p');note.textContent='Ne pas déduire une seconde fois. Résultat comptable existant inchangé.';note.style.cssText='font-size:12px;color:#475569;';out.append(note);
+   const pdf=document.createElement('button');pdf.type='button';pdf.dataset.lp119Pdf='1';pdf.textContent='Exporter le bilan PDF';pdf.style.cssText='width:100%;min-height:44px;white-space:normal;';out.append(pdf);
+   const status=document.createElement('p');status.dataset.lp119PdfStatus='1';status.style.cssText='font-size:12px;';out.append(status);
+   pdf.onclick=()=>export119(x,scope,pdf,status);pdf.disabled=exportBusy119;
+
+ }
+ async function loadAccounting118(day,scope){
+   if(accountBusy118||accountingScope118()!==scope)return;
+   const n=generation114(),rpcScope=scopeNow112();
+   if(!n)return;
+   accountBusy118=scope;account118={scope,message:'Lecture des pertes au serveur…'};mountAccounting118();
+   try{
+     const x=await rpc112('lp_loss_periods_v118',{p_day:day},rpcScope);
+     if(accountingScope118()!==scope||generation114()!==n||!x||x.generation!==n||x.timezone!=='Africa/Lubumbashi'||!/^\d{4}-\d{2}-\d{2}$/.test(x.as_of)||(day&&x.as_of!==day)||!Array.isArray(x.rows)||!x.rows.every(y=>['centre','kamina'].includes(y.agency)&&['day','month','year'].every(k=>validPeriod118(y[k])))||new Set(x.rows.map(y=>y.agency)).size!==x.rows.length)throw Error('UNCONFIRMED');
+     account118={scope,data:x};
+   }catch(e){account118={scope,message:'Bilan non confirmé — vérifier la connexion et la date, puis actualiser.'};}
+   finally{accountBusy118=null;mountAccounting118();}
+ }
+ window.lp118MountAccounting=mountAccounting118;
+ // Observe only direct children of the established page host and its route markers.
+ // No polling, no automatic RPC, and no observation of the form's own content.
+ let observed118=null,observer118=null,queued118=false;
+ function ensure118(){
+   if(queued118)return;
+   queued118=true;queueMicrotask(()=>{
+     queued118=false;const host=document.getElementById('content');
+     if(host!==observed118){
+       observer118?.disconnect();observed118=host;
+       if(host){observer118=new MutationObserver(ensure118);observer118.observe(host,{childList:true,attributes:true,attributeFilter:['data-lp95-route']});}
+     }
+     const card=document.getElementById('lp118AccountingLosses');
+     const active=accountingScope118()&&document.documentElement.getAttribute('data-lp-ui-view')!=='menu';
+     if((active&&!card)||(!active&&card))mountAccounting118();
+     window.lp138MountAccounting?.();
+   });
+ }
+ window.lp118EnsureAccounting=ensure118;
+ new MutationObserver(ensure118).observe(document.documentElement,{attributes:true,attributeFilter:['data-lp-ui-view']});
+ ensure118();
+ function makeWithdrawalForm118(r,scope,receipt,working){
+   const box=document.createElement('div');box.style.cssText='border:1px solid #cbd5e1;border-radius:8px;padding:8px;margin:8px 0;';
+   const title=document.createElement('strong');title.textContent='Confirmation définitive DG';box.append(title);
+   const q=document.createElement('input');q.type='number';q.min='1';q.step='1';q.dataset.lp118Qty='1';q.placeholder='Quantité retirée';q.setAttribute('aria-label','Quantité retirée');
+   const d=document.createElement('input');d.type='date';d.dataset.lp118Expiry='1';d.setAttribute('aria-label','Date de péremption réelle');
+   const reason=document.createElement('textarea');reason.dataset.lp118Reason='1';reason.rows=3;reason.maxLength=500;reason.placeholder='Justification du retrait (10 caractères minimum)';reason.setAttribute('aria-label','Justification du retrait');
+   for(const [label,el] of [['Quantité effectivement retirée',q],['Date réelle de péremption',d],['Justification',reason]]){const l=document.createElement('label');l.textContent=label;l.style.cssText='display:block;margin-top:8px;';el.style.cssText='display:block;width:100%;min-height:44px;box-sizing:border-box;';el.disabled=working;l.append(el);box.append(l);}
+   const cb=document.createElement('input');cb.type='checkbox';cb.dataset.lp118Confirm='1';cb.disabled=working;
+   const l=document.createElement('label');l.style.cssText='display:block;margin:8px 0;';l.append(cb,document.createTextNode(' Je confirme le retrait physique, la date et le coût d’achat. Aucun mouvement de caisse.'));box.append(l);
+   const b=document.createElement('button');b.type='button';b.dataset.lp116Commit='1';b.textContent='Confirmer retrait définitif';b.disabled=true;b.style.cssText='min-height:44px;width:100%;background:#991b1b;color:white;white-space:normal;';
+   const ready=()=>{b.disabled=working||!cb.checked||!q.value||Number(q.value)!==receipt.qty||d.value!==receipt.expiry||reason.value.trim().length<10;};
+   q.oninput=d.oninput=reason.oninput=cb.onchange=ready;
+   b.onclick=()=>{if(!b.disabled)withdrawal116(r,scope,true,{qty:Number(q.value),date:d.value,reason:reason.value,accepted:cb.checked});};box.append(b);return box;
+ }
+ /* LP_V110_REVIEW_PANEL */
+ function review(rows,day){
+   const table=document.getElementById('stockTable');
+   if(!table||!table.parentNode)return;
+   const agency111=typeof currentAgency==='undefined'?'':String(currentAgency||'').trim().toLowerCase();
+   const user111=typeof currentUser==='undefined'?'':String(currentUser?.username||currentUser?.id||'').trim();
+   const scope=JSON.stringify([agency111,user111]);
+   if(scope!==scope111){drafts111.clear();receipts112.clear();pending112.clear();inbox112={rows:null,message:'',busy:false};deciding113=false;holdStatus114='';result116.clear();report116=null;verification117.clear();summary117=null;scope111=scope;}
+   const items=rows.map(p=>({agency:String(p.agency||agency111).trim().toLowerCase(),ref:String(p.id??''),rawLot:String(p.lot||''),name:String(p.name||''),lot:String(p.lot||'Non renseigné'),expiry:String(p.expiry||'Non renseignée'),qty:Number(p.stock)||0,kind:status(p.expiry,p.stock,day)})).filter(p=>Object.prototype.hasOwnProperty.call(labels,p.kind));
+   const order=['expired','today','soon','watch','unknown'];
+   const counts=Object.fromEntries(order.map(k=>[k,items.filter(p=>p.kind===k).length]));
+   let panel=document.getElementById('lp110Review');
+   if(!panel){
+     panel=document.createElement('details');panel.id='lp110Review';panel.style.cssText='margin:8px 0;padding:9px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#111827;';
+     const heading=document.createElement('summary');heading.style.cssText='font-weight:700;cursor:pointer;min-height:32px;';heading.textContent='Contrôle péremptions — retraits deux agences TEST';panel.append(heading);
+     const countsEl=document.createElement('span');countsEl.dataset.counts='1';countsEl.style.cssText='display:block;font-size:12px;line-height:1.5;font-weight:400;margin-top:4px;';heading.append(countsEl);
+     const note=document.createElement('p');note.style.cssText='font-size:12px;color:#475569;margin:5px 0;';note.textContent='MODE TEST — contrôle local des dates et protections reçues. Activation du serveur V114 séparée. Isoler physiquement les lots suspects ; hors ligne, aucune délivrance avant confirmation de vente.';panel.append(note);
+     const select=document.createElement('select');select.setAttribute('aria-label','Catégorie de contrôle');select.style.cssText='width:100%;min-height:44px;';for(const [k,t] of [['expired','Périmés à isoler'],['today','Échéance aujourd’hui'],['soon','Échéance ≤ 30 jours'],['watch','Échéance 31–90 jours'],['unknown','Dates à vérifier']]){const o=document.createElement('option');o.value=k;o.textContent=t;select.append(o);}panel.append(select);
+     const list=document.createElement('div');list.dataset.list='1';panel.append(list);
+     const inbox=document.createElement('div');inbox.dataset.lp112Inbox='1';inbox.style.cssText='border-top:1px solid #cbd5e1;margin-top:8px;padding-top:8px;font-size:12px;';
+     const refresh=document.createElement('button');refresh.type='button';refresh.dataset.lp112Refresh='1';refresh.textContent='Actualiser les demandes reçues (DG / agence)';refresh.style.cssText='min-height:44px;width:100%;white-space:normal;';inbox.append(refresh);
+     const received=document.createElement('div');received.dataset.lp112Received='1';inbox.append(received);
+     const holdRefresh=document.createElement('button');holdRefresh.type='button';holdRefresh.dataset.lp114Refresh='1';holdRefresh.textContent='Actualiser protections V114';holdRefresh.style.cssText='min-height:44px;width:100%;white-space:normal;';inbox.append(holdRefresh);
+     const holdInfo=document.createElement('p');holdInfo.dataset.lp114Info='1';inbox.append(holdInfo);panel.append(inbox);table.before(panel);
+   }
+   const countsEl=panel.querySelector('[data-counts]'),select=panel.querySelector('select'),list=panel.querySelector('[data-list]');
+   const units=items.filter(p=>p.kind==='expired').reduce((n,p)=>n+p.qty,0);
+   const summary='Périmés : '+counts.expired+' lot(s) / '+units+' unité(s) · Aujourd’hui : '+counts.today+' · ≤30 j : '+counts.soon+' · 31–90 j : '+counts.watch+' · Dates inconnues : '+counts.unknown;
+   if(countsEl.textContent!==summary)countsEl.textContent=summary;
+   const render=()=>{
+     if(!panel.open)return;
+     const filtered=items.filter(p=>p.kind===select.value).sort((a,b)=>a.expiry.localeCompare(b.expiry)||a.name.localeCompare(b.name));
+     const key=JSON.stringify([select.value,filtered,Array.from(drafts111.entries()),Array.from(receipts112.entries()),Array.from(pending112),scope111]);if(list.dataset.key===key)return;list.dataset.key=key;list.replaceChildren();
+     if(!filtered.length){list.textContent='Aucun lot dans cette catégorie.';return;}
+     for(const p of filtered){
+       const el=document.createElement('div');el.style.cssText='padding:8px 0;border-bottom:1px solid #e2e8f0;font-size:12px;overflow-wrap:anywhere;';
+       const name=document.createElement('strong');name.textContent=p.name;
+       const info=document.createElement('div');info.textContent='Lot '+p.lot+' · '+p.qty+' unité(s) · '+p.expiry;info.style.color=colors[p.kind]||'#111';el.append(name,info);
+       const k=identity111(p),draft=k?drafts111.get(k):null;
+       const unique=k&&items.filter(x=>identity111(x)===k).length===1;
+       const fresh=draft&&draft.qty===p.qty&&draft.expiry===p.expiry;
+       if(draft){const msg=document.createElement('div');msg.dataset.lp111Draft='1';msg.textContent=fresh?'BROUILLON NON TRANSMIS — '+text111[draft.action]:'BROUILLON OBSOLÈTE — stock/date modifié, vérifier';msg.style.cssText='color:#7c2d12;font-weight:700;padding:4px 0;';el.append(msg);}
+       if(unique&&user111){
+         const buttons=document.createElement('div');buttons.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;';
+         function add(action,label){
+           const b=document.createElement('button');b.type='button';b.dataset.lp111Action=action;b.textContent=label;b.style.cssText='min-height:44px;font-size:12px;white-space:normal;padding:5px 8px;';
+           b.onclick=()=>{if(record111(p,action)){list.dataset.key='';render();}};buttons.append(b);
+         }
+         add('suspend','Préparer suspension');
+         if(p.kind==='expired')add('quarantine','Préparer quarantaine');
+         if(fresh&&draft.action==='quarantine')add('withdraw','Préparer dossier DG');
+         if(draft){const cancel=document.createElement('button');cancel.type='button';cancel.dataset.lp111Action='cancel';cancel.textContent='Effacer brouillon';cancel.style.cssText='min-height:44px;font-size:12px;';cancel.onclick=()=>{drafts111.delete(k);list.dataset.key='';render();};buttons.append(cancel);}
+         if(fresh){
+           const sig=signature112(p,draft),receipt=receipts112.get(sig);
+           const message=document.createElement('div');message.dataset.lp112Receipt='1';message.style.cssText='font-size:12px;font-weight:700;';
+           message.textContent=receipt?.id?'DEMANDE REÇUE — '+receipt.id+' — aucune vente bloquée':receipt?.error?'ENVOI NON CONFIRMÉ — réessayer (sans doublon) ':pending112.has(sig)?'Envoi en cours…':'';
+           el.append(message);
+           const send=document.createElement('button');send.type='button';send.dataset.lp112Send='1';send.textContent='Transmettre la demande';send.disabled=pending112.has(sig)||!!receipt?.id;send.style.cssText='min-height:44px;font-size:12px;';send.onclick=()=>submit112(p,draft,scope);buttons.append(send);
+         }
+         el.append(buttons);
+       }else{const msg=document.createElement('div');msg.textContent='Identification du lot ou session à vérifier.';el.append(msg);}
+       list.append(el);
+     }
+   };
+   const refresh=panel.querySelector('[data-lp112-refresh]'),received=panel.querySelector('[data-lp112-received]');
+   refresh.disabled=inbox112.busy||deciding113||!agency111||!user111;refresh.onclick=()=>refresh112(agency111,scope);
+   const inboxKey=JSON.stringify([scope,generation114(),inbox112,deciding113,Array.from(result116.entries()),Array.from(busy116),report116,reportBusy116,Array.from(verification117.entries()),Array.from(busy117),summary117,summaryBusy117,(inbox112.rows||[]).map(r=>{const p=rows.find(p=>String(p.id)===r.product_ref&&String(p.lot||'').trim()===r.lot&&String(p.agency||agency111).toLowerCase()===r.agency);return [p?.stock,p?.cost,p?.expiry];})]);
+   if(received.dataset.key!==inboxKey){
+     received.dataset.key=inboxKey;received.replaceChildren();
+     const msg=document.createElement('p');msg.textContent=inbox112.message||'Appuyer pour consulter les demandes de cette agence.';received.append(msg);
+     for(const r of inbox112.rows||[]){const el=document.createElement('div');el.style.cssText='padding:6px 0;border-bottom:1px solid #e2e8f0;overflow-wrap:anywhere;';const local=rows.find(p=>String(p.id)===r.product_ref&&String(p.lot||'').trim()===r.lot&&String(p.agency||agency111).toLowerCase()===r.agency);el.textContent=(local?.name||r.product_ref)+' · Lot '+r.lot+' · '+r.qty+' unité(s) · '+(text111[r.action]||r.action)+' · '+format113(r.created_at);
+       const state=document.createElement('div');state.dataset.lp113State='1';state.style.cssText='font-weight:700;margin:4px 0;color:#334155;';state.textContent=r.decision?(decisionNames113[r.decision]||r.decision)+' · '+format113(r.decided_at):'En attente de décision DG';el.append(state);
+       if(inbox112.canDecide&&!r.decision){
+         function addDecision(d,label){const b=document.createElement('button');b.type='button';b.dataset.lp113Decision=d;b.textContent=label;b.disabled=deciding113||inbox112.busy;b.style.cssText='min-height:44px;font-size:12px;margin:3px;white-space:normal;';b.onclick=()=>decide113(r,d,scope);el.append(b);}
+         if(r.action==='suspend'||r.action==='quarantine')addDecision('confirm_instruction',r.action==='suspend'?'Confirmer instruction de suspension':'Confirmer instruction de quarantaine');
+         if(r.action==='withdraw')addDecision('review_withdrawal','Marquer dossier examiné');
+         addDecision('verify_date','Demander vérification de date');
+       }
+       if(inbox112.canDecide&&r.decision==='confirm_instruction'&&['suspend','quarantine'].includes(r.action)){
+         const estimate=estimate115(r,local);
+         const details=document.createElement('details');details.dataset.lp115Preview='1';details.style.cssText='margin-top:7px;padding:6px;border:1px solid #cbd5e1;border-radius:6px;';
+         const title=document.createElement('summary');title.textContent='Prévisualiser le retrait et la perte';title.style.cssText='font-weight:700;min-height:32px;';details.append(title);
+         const info=document.createElement('p');info.dataset.lp115Estimate='1';info.style.cssText='white-space:normal;line-height:1.5;color:#991b1b;font-weight:600;';
+         info.textContent=estimate?'Quantité : '+estimate.qty+' · Coût unitaire : '+fmt115.format(estimate.cost)+' FC · Perte estimée : '+fmt115.format(estimate.loss)+' FC · Péremption : '+estimate.expiry:'Estimation indisponible : vérifier lot, quantité, date et coût d’achat.';details.append(info);
+         const note=document.createElement('p');note.textContent='Estimation locale non comptabilisée. Vérifier physiquement le lot et le coût. Retrait uniquement après confirmation du serveur ; aucune sortie de caisse.';details.append(note);
+         const n=generation114(),key=JSON.stringify([scope,n,r.id]),record=result116.get(key),receipt=record?.receipt,working=busy116.has(key);
+         const verified117=verification117.get(key);details.open=!!record||!!verified117;
+         if(estimate&&receipt?.status!=='withdrawn'&&!verified117?.confirmed){
+           const block=document.createElement('div');block.style.cssText='border:1px solid #cbd5e1;border-radius:6px;padding:8px;margin:8px 0;';
+           const heading=document.createElement('strong');heading.textContent='Vérification physique du lot';block.append(heading);
+           const q=document.createElement('input');q.type='number';q.min='1';q.step='1';q.placeholder='Quantité comptée';q.setAttribute('aria-label','Quantité comptée');q.dataset.lp117Qty='1';q.style.cssText='width:100%;min-height:44px;margin-top:6px;';
+           const d=document.createElement('input');d.type='date';d.setAttribute('aria-label','Date de péremption vérifiée');d.dataset.lp117Date='1';d.style.cssText='width:100%;min-height:44px;margin-top:6px;';
+           const label=document.createElement('label');const cb=document.createElement('input');cb.type='checkbox';cb.dataset.lp117Confirm='1';label.append(cb,document.createTextNode(' Je confirme avoir vérifié le lot, la quantité et la date physiquement.'));label.style.cssText='display:block;margin:8px 0;';
+           const b=document.createElement('button');b.type='button';b.dataset.lp117Activate='1';b.textContent='Activer protection du lot (DG)';b.style.cssText='min-height:44px;width:100%;white-space:normal;';b.disabled=true;
+           const ready=()=>{b.disabled=busy117.has(key)||!n||!cb.checked||!q.value||!d.value||Number(q.value)!==r.qty||d.value!==estimate.expiry;};q.oninput=d.oninput=cb.onchange=ready;
+           b.onclick=()=>{if(!b.disabled&&window.confirm('Bloquer la vente de ce lot vérifié ? Aucun retrait de stock à cette étape.'))activate117(r,scope,Number(q.value),d.value);};
+           block.append(q,d,label,b);details.append(block);
+         }
+         if(verified117){const p=document.createElement('p');p.dataset.lp117Feedback='1';p.textContent=verified117.message;details.append(p);}
+         const check=document.createElement('button');check.type='button';check.dataset.lp116Check='1';check.textContent='Vérifier retrait au serveur';check.disabled=working||!n;check.style.cssText='min-height:44px;white-space:normal;';check.onclick=()=>withdrawal116(r,scope,false);details.append(check);
+         if(record){const feedback=document.createElement('p');feedback.dataset.lp116Feedback='1';feedback.textContent=record.message;details.append(feedback);}
+         if(receipt&&valid116(receipt,r,n)){
+           const amount=document.createElement('p');amount.textContent='Serveur : '+receipt.qty+' unités · coût '+fmt115.format(Number(receipt.unit_cost))+' FC · perte '+fmt115.format(Number(receipt.loss))+' FC · '+receipt.expiry;details.append(amount);
+           if(receipt.status==='preview')details.append(makeWithdrawalForm118(r,scope,receipt,working));
+         }
+         el.append(details);
+       }
+       received.append(el);}
+     if(inbox112.canDecide){const b=document.createElement('button');b.type='button';b.dataset.lp116Report='1';b.textContent='Actualiser registre des retraits et pertes';b.disabled=reportBusy116;b.style.cssText='min-height:44px;white-space:normal;width:100%;';b.onclick=()=>loadReport116(agency111,scope);received.append(b);if(report116?.scope===scope&&report116.n===generation114()){const p=document.createElement('div');p.dataset.lp116ReportData='1';p.textContent=report116.data?'Retraits : '+report116.data.count+' · Perte totale : '+fmt115.format(Number(report116.data.total_loss))+' FC':report116.message;received.append(p);for(const x of report116.data?.rows||[]){const v=document.createElement('div');v.textContent='Lot '+x.lot+' · '+x.qty+' unités · '+fmt115.format(Number(x.loss))+' FC · '+format113(x.created_at)+' · '+x.reason;received.append(v);}}}
+   }
+   if(inbox112.canDecide&&!received.querySelector('[data-lp117-summary]')){
+     const b=document.createElement('button');b.type='button';b.dataset.lp117Summary='1';b.textContent='Bilan des pertes — Centre et Kamina';b.disabled=summaryBusy117;b.style.cssText='min-height:44px;width:100%;white-space:normal;';b.onclick=()=>loadSummary117(scope);received.append(b);
+     if(summary117?.scope===scope&&summary117.n===generation114()){
+       const p=document.createElement('p');p.dataset.lp117SummaryData='1';p.textContent=summary117.data?'Total consolidé : '+fmt115.format(Number(summary117.data.total_loss))+' FC · '+summary117.data.count+' retrait(s)':summary117.message;received.append(p);
+       for(const x of summary117.data?.rows||[]){const a=document.createElement('div');a.textContent=(x.agency==='centre'?'Centre':'Kamina')+' : '+x.count+' retrait(s) · '+fmt115.format(Number(x.loss))+' FC';received.append(a);}
+     }
+   }
+   const holdRefresh=panel.querySelector('[data-lp114-refresh]'),holdInfo=panel.querySelector('[data-lp114-info]');
+   holdRefresh.disabled=holdBusy114||!agency111||!user111;holdRefresh.onclick=()=>refreshHolds114(agency111,scope);
+   const cached=read114(agency111,generation114());
+   const holdText=(holdStatus114||'Actualiser pour recevoir les protections du serveur.')+(cached?' Cache local : '+cached.rows.length+' référence(s).':'');
+   if(holdInfo.textContent!==holdText)holdInfo.textContent=holdText;
+   panel.ontoggle=render;select.onchange=render;render();
+ }
+ window.lp109Expiry={status,today,lot,group,review};
+})();
+/* LP_V109_EXPIRY_ALERT_END */
+/* LP_V123_PRIVATE_PAYROLL_START */
+(function(){
+'use strict';
+const get=id=>document.getElementById(id), actor=()=>typeof currentUser!=='undefined'?currentUser:null;
+let view=null,seq=0;
+const fmt=(n,c)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(Number(n))+' '+(c==='CDF'?'FC':'$');
+const E=(tag,txt)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=String(txt);return e;};
+const B=(txt,fn)=>{const b=E('button',txt);b.type='button';b.className='secondary';b.style.cssText='min-height:44px;white-space:normal;margin:4px 0;';b.onclick=fn;return b;};
+const field=(label,type,value='')=>{const l=E('label',label),i=E('input');i.type=type;i.value=value;i.style.cssText='width:100%;min-height:44px;';l.style.display='block';l.append(i);return [l,i];};
+const select=(label,options)=>{const l=E('label',label),i=E('select');for(const [value,text] of options){const o=E('option',text);o.value=value;i.append(o);}l.append(i);l.style.display='block';i.style.cssText='width:100%;min-height:44px;';return [l,i];};
+const date=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Lubumbashi',year:'numeric',month:'2-digit'}).formatToParts(new Date()).filter(x=>x.type==='year'||x.type==='month').sort((a,b)=>a.type==='year'?-1:1).map(x=>x.value).join('-');
+const live=v=>!!v&&view===v&&actor()===v.actor&&v.dialog.isConnected&&!get('appView')?.classList.contains('hidden')&&document.documentElement.getAttribute('data-lp-ui-view')==='menu';
+function close(){const v=view;view=null;seq++;if(v){v.abort.abort();v.dialog.replaceChildren();v.dialog.remove();}}
+async function rpc(v,action,data){
+ if(!live(v)||navigator.onLine===false)throw Error('Connexion requise.');
+ const token=await window.lpGetSessionTokenV16();
+ if(!live(v)||!token)throw Error('Session non confirmée.');
+ const raw=window.__lpV80RawFetch||window.fetch.bind(window);
+ const res=await raw(SUPABASE.url.replace(/\/$/,'')+'/rest/v1/rpc/lp_payroll_v123',{method:'POST',headers:{apikey:SUPABASE.key,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({p_action:action,p_data:data}),cache:'no-store',signal:v.abort.signal});
+ const out=await res.json();
+ if(!live(v))throw Error('Session fermée.');
+ if(!res.ok)throw Error('Opération non confirmée : '+String(out.message||res.status));
+ return out;
+}
+function period(v){return /^\d{4}-\d{2}$/.test(v.month.value)?v.month.value+'-01':null;}
+function status(v,msg){if(live(v))v.status.textContent=msg;}
+async function load(v){
+ if(!live(v)||v.busy)return;
+ const p=period(v);if(!p){status(v,'Choisissez un mois.');return;}
+ v.busy=true;v.month.disabled=true;v.body.replaceChildren();status(v,'Lecture du serveur…');const ticket=++seq;
+ try{const x=await rpc(v,'list',{period:p});if(!live(v)||ticket!==seq)return;if(!Array.isArray(x.rows)||!Array.isArray(x.agents)||typeof x.is_dg!=='boolean')throw Error('Réponse invalide.');if(x.is_dg!==isLocalDG())throw Error('Compte serveur différent. Déconnectez-vous puis reconnectez-vous.');render(v,x,p);status(v,'Données confirmées au serveur.');}
+ catch(e){status(v,e.message);}
+ finally{if(live(v)){v.busy=false;v.month.disabled=false;}}
+}
+async function write(v,action,data,button,expected){
+ if(!live(v)||v.busy)return;v.busy=true;v.month.disabled=true;button.disabled=true;status(v,'Confirmation serveur…');
+ try{const r=await rpc(v,action,data);if(r.status!==expected)throw Error('Confirmation non reçue.');v.busy=false;await load(v);}
+ catch(e){status(v,e.message+' — Actualisez avant de répéter un paiement.');}
+ finally{if(live(v)){v.busy=false;v.month.disabled=false;button.disabled=false;}}
+}
+/* LP_V123_PREMIUM_PAYROLL */
+const isLocalDG=()=>String(actor()?.role||'').trim().toLowerCase()==='dg';
+const stamp=t=>new Date(t).toLocaleString('fr-FR',{timeZone:'Africa/Lubumbashi'});
+function pill(text,color){const b=E('span',text);b.style.cssText='display:inline-block;font-size:12px;font-weight:700;padding:5px 9px;border-radius:8px;margin:3px 0;background:'+(color==='green'?'#e1f5e8':color==='amber'?'#fff1d6':'#fbe7e7')+';color:'+(color==='green'?'#17613a':color==='amber'?'#854d0e':'#991b1b')+';';return b;}
+function metric(label,value,color='#183124'){const box=E('div');box.style.cssText='min-width:0;background:#fff;border:1px solid #d5e3da;border-radius:8px;padding:8px;overflow-wrap:anywhere;';const l=E('div',label);l.style.cssText='font-size:11px;color:#475569;';const n=E('strong',value);n.style.cssText='display:block;font-size:15px;color:'+color+';font-variant-numeric:tabular-nums;';box.append(l,n);return box;}
+function metrics(items){const g=E('div');g.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:8px 0;';for(const item of items)g.append(metric(...item));return g;}
+function paymentPDF(r,t){
+ // ASCII PDF generated only from the confirmed server record. No shared cache.
+ const ascii=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\u00a0\u202f]/g,' ').replace(/[^\x20-\x7e]/g,'-').replace(/([\\()])/g,'\\$1');
+ let stream='';const tx=(v,x,y,size=11,bold=false)=>{stream+='BT 0.10 0.18 0.15 rg /'+(bold?'F2':'F1')+' '+size+' Tf 1 0 0 1 '+x+' '+y+' Tm ('+ascii(v)+') Tj ET\n';};
+ function wrap(v,y){const a=String(v??'').match(/[\s\S]{1,68}/g)||[''];for(const part of a){tx(part,48,y);y-=18;}return y;}
+ tx('LEADER PHARMA',40,795,22,true);tx('JUSTIFICATIF INDIVIDUEL DE PAIEMENT',40,766,14,true);
+ tx('CONFIDENTIEL - Document interne',40,744,11,true);
+ let y=708;
+ y=wrap('Agent : '+r.agent_name,y);y=wrap('Agence : '+r.agency+' | Mois : '+r.period.slice(0,7),y);
+ y=wrap('Reference paiement : '+t.reference,y);y=wrap('Identifiant serveur : '+t.id,y);
+ y-=12;tx('Montant verse : '+fmt(t.amount,r.currency),48,y,15,true);y-=27;
+ y=wrap('Mode : '+({cash:'Especes',transfer:'Virement',mobile:'Mobile money'}[t.method]||t.method),y);
+ y=wrap('Signature DG : '+stamp(t.dg_at)+' (Lubumbashi)',y);
+ y=wrap('Reception agent : '+stamp(t.agent_ack_at)+' (Lubumbashi)',y);
+ y-=12;y=wrap('Signatures electroniques liees aux comptes. Confirmation de reception enregistree au serveur.',y);
+ tx('Ce document ne declenche aucun transfert ni debit de caisse.',40,70,10);
+ const objs=[null,'<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>','<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>','<< /Length '+stream.length+' >>\nstream\n'+stream+'endstream'];let pdf='%PDF-1.4\n';const offs=[0];for(let i=1;i<objs.length;i++){offs.push(pdf.length);pdf+=i+' 0 obj\n'+objs[i]+'\nendobj\n';}const ref=pdf.length;pdf+='xref\n0 '+objs.length+'\n0000000000 65535 f \n';for(let i=1;i<offs.length;i++)pdf+=String(offs[i]).padStart(10,'0')+' 00000 n \n';return pdf+'trailer\n<< /Size '+objs.length+' /Root 1 0 R >>\nstartxref\n'+ref+'\n%%EOF\n';
+}
+async function receipt(v,r,t,b){
+ if(!live(v)||v.busy||!t.agent_ack_at)return;
+ // Explicit export only: no automatic download, no employee names in filenames.
+ if(!confirm('Ce PDF contient des informations salariales confidentielles. Il sera enregistré dans les téléchargements accessibles sur ce téléphone. Continuer ?'))return;
+ v.busy=true;v.month.disabled=true;b.disabled=true;
+ try{
+  const x=await rpc(v,'list',{period:r.period});if(!live(v))return;
+  if(x.is_dg!==isLocalDG())throw Error('Session à vérifier.');
+  const fresh=x.rows.find(q=>q.id===r.id),pay=fresh?.payments?.find(q=>q.id===t.id);
+  if(!fresh||!pay?.agent_ack_at)throw Error('Double signature non confirmée.');
+  const saver=window.Capacitor?.Plugins?.LeaderFile;if(!saver?.savePdf)throw Error('Service PDF indisponible.');
+  const filename='Leader-Pharma-Recu-'+String(pay.id).replace(/[^a-zA-Z0-9-]/g,'')+'.pdf';
+  await saver.savePdf({filename,base64:btoa(paymentPDF(fresh,pay))});
+  status(v,'PDF confidentiel enregistré dans Téléchargements/LeaderPharma.');
+ }catch(e){status(v,e.message);}
+ finally{if(live(v)){v.busy=false;v.month.disabled=false;b.disabled=false;}}
+}
+/* Inserted inside the confidential payroll module. */
+function rentRegister(v, overview) {
+  const box = E('details');
+  const summary = E('summary', 'Loyers des locaux');
+  summary.style.minHeight = '44px';
+  const rows = E('div');
+  const more = B('Afficher plus', appendPage);
+  more.hidden = true;
+  const openExpenses = B('Ouvrir les dépenses de l’agence', () => {
+    if (!live(v)) return;
+    const route = get('nav')?.querySelector('[data-p="expenses"], [data-page="expenses"]');
+    if (!route) {
+      status(v, 'Ouvrez Dépenses depuis le menu de l’agence.');
+      return;
+    }
+    close();
+    route.click();
+  });
+  let matching = [];
+  let offset = 0;
+
+  function appendPage() {
+    if (!live(v)) return;
+    const fragment = document.createDocumentFragment();
+    for (const expense of matching.slice(offset, offset + 30)) {
+      const amount = Number(expense.amount);
+      const currency = String(expense.currency ?? '').toUpperCase();
+      const label = Number.isFinite(amount)
+        ? currency === 'USD' || currency === 'CDF'
+          ? fmt(amount, currency)
+          : new Intl.NumberFormat('fr-FR').format(amount)
+        : 'Montant indisponible';
+      fragment.append(E('li', [expense.date, expense.desc || expense.reason, label].filter(Boolean).join(' · ')));
+    }
+    rows.querySelector('ul')?.append(fragment);
+    offset += 30;
+    more.hidden = offset >= matching.length;
+  }
+
+  function read() {
+    if (!box.open || !live(v)) return;
+    const month = period(v)?.slice(0, 7);
+    const agency = typeof currentAgency === 'undefined' ? '' : String(currentAgency);
+    const expenses = typeof db === 'undefined' ? [] : db?.expenses;
+    matching = month && agency && Array.isArray(expenses)
+      ? expenses.filter(expense =>
+          expense?.agency === agency &&
+          String(expense.category ?? '').trim().toLowerCase() === 'loyer' &&
+          String(expense.date ?? '').slice(0, 7) === month
+        ).sort((a, b) => String(b.date).localeCompare(String(a.date)))
+      : [];
+    rows.replaceChildren(
+      E('p', 'Dépenses disponibles dans l’application pour l’agence active, classées par mois de paiement.'),
+      matching.length ? E('ul') : E('p', 'Aucun loyer disponible pour ce mois.'),
+    );
+    offset = 0;
+    appendPage();
+  }
+
+  box.addEventListener('toggle', read);
+  box.append(summary, rows, more, openExpenses);
+  overview.append(box);
+}
+
+function render(v,x,p){
+ const body=v.body;body.replaceChildren();
+ if(x.is_dg===true){
+  const overview=E('section');overview.style.cssText='background:#edf7ef;color:#173c29;border-radius:12px;padding:12px;margin:10px 0;';
+  overview.append(E('h3','Tableau DG — '+p.slice(0,7)));
+  for(const c of ['CDF','USD']){const rs=x.rows.filter(r=>r.currency===c),due=rs.reduce((a,r)=>a+Number(r.net),0),paid=rs.reduce((a,r)=>a+Number(r.paid),0),ack=rs.flatMap(r=>r.payments||[]).filter(t=>!t.agent_ack_at).length;overview.append(E('strong',c==='CDF'?'FRANCS CONGOLAIS':'DOLLARS US'),metrics([['Total prévu',fmt(due,c)],['Versé',fmt(paid,c),'#166534'],['Reste',fmt(due-paid,c),due>paid?'#991b1b':'#166534'],['Signatures en attente',ack,'#854d0e']]));}
+  rentRegister(v, overview);
+  body.append(overview);
+  const box=E('details');box.append(E('summary','Préparer une rémunération mensuelle'));
+  const [al,agent]=select('Agent',[['','Choisir un agent'],...x.agents.map(a=>[a.id,a.name])]);
+  const [gl,agency]=select('Agence',[['','Choisir une agence'],['centre','Centre'],['kamina','Kamina']]);
+  const [cl,currency]=select('Devise',[['CDF','FC'],['USD','USD']]);
+  const [bl,base]=field('Salaire de base','number');const [pl,bonus]=field('Prime','number','0');
+  base.min=bonus.min='0';base.step=bonus.step='0.01';
+  const create=B('Valider la rémunération',()=>{if(!agent.value||!agency.value||!base.value||!bonus.value||!Number.isFinite(Number(base.value))||!Number.isFinite(Number(bonus.value))||Number(base.value)<0||Number(bonus.value)<0||Number(base.value)+Number(bonus.value)<=0){status(v,'Vérifiez les champs.');return;}if(!confirm('Créer cette rémunération pour le mois sélectionné ?'))return;write(v,'create',{agent:agent.value,agency:agency.value,period:p,currency:currency.value,base:base.value,bonus:bonus.value},create,'created');});
+  box.append(al,gl,cl,bl,pl,create);body.append(box);
+ }
+ if(!x.rows.length)body.append(E('p','Aucune rémunération pour ce mois.'));
+ if(x.is_dg&&x.rows.length){
+  const [fl,filter]=select('Filtrer par agence',[['all','Toutes les agences'],['centre','Centre'],['kamina','Kamina']]);body.append(fl);
+  filter.onchange=()=>{for(const card of body.querySelectorAll('[data-payroll-agency]'))card.hidden=filter.value!=='all'&&card.dataset.payrollAgency!==filter.value;};
+ }
+ for(const r of x.rows){
+  const card=E('section');card.style.cssText='border:1px solid #b8c6bd;border-radius:12px;padding:12px;margin:12px 0;';
+  card.dataset.payrollAgency=r.agency;
+  const left=Number(r.net)-Number(r.paid),waiting=(r.payments||[]).some(t=>!t.agent_ack_at);
+  card.append(E('h3',r.agent_name+' · '+(r.agency==='centre'?'Centre':'Kamina')),pill(left>0?(Number(r.paid)>0?'Paiement partiel':'À payer'):(waiting?'Versé · signature attendue':'Payé · double signature'),left>0?(Number(r.paid)>0?'amber':'red'):(waiting?'amber':'green')),E('p','Salaire '+fmt(r.base,r.currency)+' · Prime '+fmt(r.bonus,r.currency)),metrics([['Net',fmt(r.net,r.currency)],['Payé',fmt(r.paid,r.currency),'#166534'],['Reste',fmt(left,r.currency),left>0?'#991b1b':'#166534']]));
+  for(const t of r.payments||[]){
+   const line=E('div');line.style.cssText='border-top:1px solid #ccc;padding:8px 0;';
+   line.append(E('strong',fmt(t.amount,r.currency)+' — '+t.reference),E('p','DG : signé le '+stamp(t.dg_at)),E('p',t.agent_ack_at?'Agent : réception signée le '+stamp(t.agent_ack_at):'Agent : réception non confirmée'));
+   if(t.agent_ack_at){const pdf=B('Exporter le reçu PDF confidentiel',()=>receipt(v,r,t,pdf));line.append(pdf);}
+   if(x.is_dg!==true&&!t.agent_ack_at){const ack=B('Signer la réception',()=>{if(confirm('Confirmez-vous avoir réellement reçu '+fmt(t.amount,r.currency)+' ?'))write(v,'ack',{payment_id:t.id,confirmed:true},ack,'acknowledged');});line.append(ack);}
+   card.append(line);
+  }
+  if(x.is_dg===true&&Number(r.paid)<Number(r.net)){
+   const box=E('details');box.append(E('summary','Enregistrer un paiement réel'));
+   const [al,amount]=field('Montant versé','number');amount.min='0.01';amount.step='0.01';amount.max=String(Number(r.net)-Number(r.paid));
+   const [ml,method]=select('Mode',[['cash','Espèces'],['transfer','Virement'],['mobile','Mobile money']]);
+   const [rl,ref]=field('Référence unique du paiement','text');ref.maxLength=120;
+   let pending=null;
+   const pay=B('Signer et enregistrer le paiement',()=>{
+    const n=Number(amount.value);if(!amount.value||!Number.isFinite(n)||n<=0||n>Number(r.net)-Number(r.paid)||!ref.value.trim()){status(v,'Montant ou référence invalide.');return;}
+    const payload={payroll_id:r.id,amount:amount.value,expected_paid:r.paid,method:method.value,reference:ref.value.trim(),confirmed:true};
+    const key=JSON.stringify(payload);
+    if(pending&&pending.key!==key){status(v,'Paiement précédent non confirmé. Actualisez avant de modifier.');return;}
+    if(!pending){if(!confirm('Je confirme avoir réellement versé '+fmt(n,r.currency)+' à cet agent. Cette déclaration ne transfère pas d’argent.'))return;pending={key,op:crypto.randomUUID()};}
+    write(v,'pay',{...payload,operation:pending.op},pay,'paid');
+   });box.append(al,ml,rl,pay);card.append(box);
+  }
+  body.append(card);
+ }
+}
+function open(){
+ if(!actor()||document.documentElement.getAttribute('data-lp-ui-view')!=='menu'||get('appView')?.classList.contains('hidden'))return;
+ close();const dialog=E('dialog');dialog.id='lp123PayrollDialog';dialog.style.cssText='position:fixed;inset:0;width:min(720px,100%);max-width:100%;height:100%;max-height:100%;margin:auto;padding:16px;overflow:auto;background:white;color:#183124;border:0;box-sizing:border-box;';
+ const v={dialog,actor:actor(),abort:new AbortController(),busy:false};view=v;
+ const back=B('← Retour au menu',close);const [ml,month]=field('Mois','month',date());v.month=month;v.status=E('p','');v.status.setAttribute('role','status');v.body=E('div');
+ const refresh=B('Actualiser les rémunérations',()=>load(v));
+ month.onchange=()=>{if(!v.busy)load(v);};dialog.append(back,E('h2',isLocalDG()?'Rémunération du personnel':'Ma rémunération'),E('p','Espace confidentiel · signatures liées aux comptes · aucun débit automatique de trésorerie.'),ml,refresh,v.status,v.body);
+ dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
+ document.body.append(dialog);dialog.showModal();load(v);
+}
+/* LP_V123_FIX3_AGENT_MENU — legacy user menu replaces all nav children.
+   Keep a separate control outside .nav-btn route/count handling. */
+let watchedNav=null;
+const navObserver=new MutationObserver(()=>mount());
+function mount(){
+ const nav=get('nav');
+ if(nav!==watchedNav){navObserver.disconnect();watchedNav=nav;if(nav)navObserver.observe(nav,{childList:true});}
+ if(!nav)return;
+ const u=actor(),old=get('lp123PayrollMenu');
+ if(!u||get('appView')?.classList.contains('hidden')){if(old)old.remove();return;}
+ const label=String(u.role||'').trim().toLowerCase()==='dg'?'💳 Rémunération du personnel':'💳 Ma rémunération';
+ if(old&&old.parentNode===nav){if(old.textContent!==label)old.textContent=label;return;}
+ if(old)old.remove();
+ const b=B(label,open);b.id='lp123PayrollMenu';b.className='lp123-personal-nav';b.style.cssText='width:100%;min-height:44px;border:0;background:transparent;color:#cfe0e7;text-align:left;padding:11px 12px;border-radius:10px;cursor:pointer;white-space:normal;line-height:1.25;touch-action:manipulation;';nav.append(b);
+}
+function guard(){if(view&&!live(view))close();mount();}
+const observer=new MutationObserver(guard);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-lp-ui-view']});
+const app=get('appView');if(app)observer.observe(app,{attributes:true,attributeFilter:['class']});
+mount();
+document.addEventListener('visibilitychange',()=>{if(document.hidden)close();});
+document.addEventListener('backbutton',e=>{if(view){e.preventDefault();e.stopImmediatePropagation();close();}},true);
+/* LP_V123_FIX4_PERSONAL_CLICK — this is not an ordinary business route. */
+function earlyClick(e){
+ const b=get('lp123PayrollMenu'),nav=get('nav');
+ if(!b||!nav||b.parentNode!==nav||!e.target?.closest||e.target.closest('#lp123PayrollMenu')!==b||!b.classList.contains('lp123-personal-nav'))return false;
+ e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+ // open() checks the live account/menu; the server independently enforces ownership.
+ if(!view)open();
+ return true;
+}
+window.lp123Payroll={mount,close,earlyClick};
+})();
+/* LP_V123_PRIVATE_PAYROLL_END */
+/* LP_V124_MAINTENANCE_START */
+(function(){
+'use strict';
+const DAY=86400000,KEY='lp124_maintenance_schedule',VERSION='29.6.0.142';
+const get=id=>document.getElementById(id),actor=()=>typeof currentUser==='undefined'?null:currentUser;
+const dg=()=>String(actor()?.role||'').trim().toLowerCase()==='dg';
+const route=()=>typeof page==='undefined'?'':String(page);
+const active=()=>!!actor()&&!get('appView')?.classList.contains('hidden');
+const menu=()=>document.documentElement.getAttribute('data-lp-ui-view')==='menu';
+const E=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=String(text);return e;};
+const B=(text,fn)=>{const b=E('button',text);b.type='button';b.className='secondary';b.style.cssText='width:100%;min-height:44px;margin:6px 0;white-space:normal;';b.onclick=fn;return b;};
+function schedule(){
+ const now=Date.now();let x;
+ try{
+  x=JSON.parse(localStorage.getItem(KEY)||'null');
+  if(x===null){x={start:now,diagnostic:0,review:0};localStorage.setItem(KEY,JSON.stringify(x));}
+  if(!x||!Number.isFinite(x.start)||x.start<=0||x.start>now||![x.diagnostic,x.review].every(n=>Number.isFinite(n)&&n>=0&&n<=now))throw Error('INVALID');
+  return x;
+ }catch{return null;}
+}
+function mark(key){const x=schedule();if(!x)return false;try{x[key]=Date.now();localStorage.setItem(KEY,JSON.stringify(x));return true;}catch{return false;}}
+const remaining=(base,days)=>Math.max(0,Math.ceil((base+days*DAY-Date.now())/DAY));
+function dates(){
+ const x=schedule();if(!x)return {valid:false};
+ return {valid:true,diagnostic:remaining(x.diagnostic||x.start,30),review:remaining(x.review||x.start,90)};
+}
+function pending(){
+ try{
+  const raw=JSON.parse(localStorage.getItem('lp92_sale_outbox')||'[]');
+  if(!Array.isArray(raw))return null;
+  if(dg())return raw.length;
+  const who=String(actor()?.username||'').trim().toLowerCase(),a=typeof currentAgency==='undefined'?'':String(currentAgency);
+  if(!who||!a)return null;
+  return raw.filter(r=>String(r?.owner||'').trim().toLowerCase()===who&&r?.sale?.agency===a).length;
+ }catch{return null;}
+}
+function menuNotice(){
+ const nav=get('nav'),old=get('lp124MaintenanceNotice');
+ if(!active()||!menu()||!dg()||!nav){old?.remove();return;}
+ const d=dates(),text=!d.valid?'Maintenance : calendrier local à vérifier.':d.review===0?'Bilan préventif 90 jours à réaliser — Mises à jour.':d.diagnostic===0?'Diagnostic 30 jours conseillé — Mises à jour.':'';
+ if(!text){old?.remove();return;}
+ if(old){if(old.textContent!==text)old.textContent=text;return;}
+ const box=E('p',text);box.id='lp124MaintenanceNotice';box.style.cssText='padding:8px 12px;color:#ffe3a0;font-size:13px;line-height:1.4;';nav.before(box);
+}
+let working=false;
+function mount(){
+ const old=get('lp124Maintenance'),host=get('content'),r=route();
+ if(!active()||menu()||!host||!((dg()&&r==='updates')||r==='settings')){old?.remove();return;}
+ if(old&&host.contains(old))return;
+ const card=E('section');card.id='lp124Maintenance';card.className='card';card.style.cssText='margin:12px 0;padding:14px;border:1px solid #bfdbca;border-radius:12px;background:#f4faf6;color:#17372a;overflow-wrap:anywhere;';
+ const heading=E('h3','Maintenance préventive');heading.style.cssText='color:#14532d;margin:0 0 8px;font-size:17px;';
+ const timing=E('p'),message=E('p','Diagnostic non exécuté.');message.setAttribute('role','status');
+ const details=E('div');const who=actor(),scope=r;
+ const live=()=>active()&&!menu()&&actor()===who&&route()===scope&&card.isConnected;
+ let checked=false;
+ function showDates(){const d=dates();timing.textContent=d.valid?'Diagnostic : '+(d.diagnostic?d.diagnostic+' jour(s)':'à réaliser')+' · Bilan DG : '+(d.review?d.review+' jour(s)':'à réaliser'):'Calendrier local indisponible. Aucun réglage automatique.';}
+ const run=B('Lancer le diagnostic (lecture seule)',async()=>{
+  if(working||!live())return;working=true;run.disabled=true;checked=false;review.disabled=true;details.replaceChildren();message.textContent='Vérification…';
+  let timer,controller;const started=performance.now();
+  try{
+   const count=pending();details.append(E('p','Ventes en attente '+(dg()?'sur cet appareil':'pour ce compte / agence')+' : '+(count===null?'non vérifiable':count)));
+   if(navigator.onLine===false)throw Error('Hors connexion. Les données locales restent conservées.');
+   const token=await window.lpGetSessionTokenV16();if(!live())return;
+   if(!token)throw Error('Session non confirmée.');
+   controller=new AbortController();timer=setTimeout(()=>controller.abort(),10000);
+   const raw=window.__lpV80RawFetch||window.fetch.bind(window);
+   const res=await raw(SUPABASE.url.replace(/\/$/,'')+'/rest/v1/rpc/lp_data_generation_v39',{method:'POST',headers:{apikey:SUPABASE.key,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}',cache:'no-store',signal:controller.signal});
+   const n=Number(await res.json());if(!live())return;
+   if(!res.ok||!Number.isSafeInteger(n)||n<1)throw Error('Génération serveur non confirmée.');
+   const local=Number(localStorage.getItem('lp_data_generation_v39')||(typeof db==='undefined'?null:db?._lpDataGeneration));
+   details.append(E('p','Réponse serveur : '+Math.round(performance.now()-started)+' ms (lecture simple, pas une mesure de vente).'));
+   const synced=Number.isSafeInteger(local)&&local===n;
+   details.append(E('p',synced?'Génération locale / serveur : concordante.':'Génération locale / serveur : à vérifier. Aucune réinitialisation effectuée.'));
+   checked=synced&&count===0;
+   if(checked&&mark('diagnostic'))message.textContent='Contrôles ciblés réussis. Ce diagnostic ne vérifie pas toutes les données.';
+   else message.textContent='Contrôles à compléter. Aucune donnée modifiée.';
+   review.disabled=!checked;showDates();menuNotice();
+  }catch(e){if(live())message.textContent=e.name==='AbortError'?'Serveur non confirmé. Réessayez plus tard.':String(e.message||'Diagnostic indisponible.');}
+  finally{clearTimeout(timer);working=false;if(live())run.disabled=false;}
+ });
+ const review=B('DG — Consigner le bilan préventif',()=>{
+  if(!live()||!dg()||!checked||working||pending()!==0)return;
+  if(!confirm('Confirmez-vous avoir contrôlé les sauvegardes, les mises à jour disponibles et les modules essentiels ? Ce rappel local ne certifie pas une sauvegarde serveur.'))return;
+  if(mark('review')){message.textContent='Bilan déclaré sur cet appareil. Prochain rappel dans 90 jours.';showDates();menuNotice();}else message.textContent='Calendrier local non enregistré.';
+ });review.disabled=true;
+ card.append(heading,E('p','Version APK de test : '+VERSION),timing,E('p','Contrôle mensuel · bilan tous les 90 jours. Une mise à jour est proposée seulement si une version plus récente existe.'),run,details,message);
+ if(dg())card.append(review);
+ card.append(E('p','Aucun nettoyage, aucune suppression, aucune installation automatique. Le calendrier est local à cet appareil.'));host.prepend(card);showDates();
+}
+function refresh(){menuNotice();mount();}
+const observer=new MutationObserver(refresh);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-lp-ui-view']});
+const app=get('appView');if(app)observer.observe(app,{attributes:true,attributeFilter:['class']});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+window.lp124Maintenance={mount,menuNotice,dates};
+refresh();
+})();
+/* LP_V124_MAINTENANCE_END */
+
+
+
 (function(){
 'use strict';
 function install(){
@@ -149541,7 +150880,8 @@ function install(){
  const style=document.createElement('style');style.id='lp86-stock-search-style';
  style.textContent=`#stockTable{height:auto!important;min-height:320px!important;max-height:none!important;overflow:visible!important;overflow-anchor:none!important;scroll-behavior:auto!important}#stockTable table{width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important;table-layout:fixed!important}#stockTable th,#stockTable td{vertical-align:top;overflow-wrap:anywhere}#stockTable tr[hidden]{display:none!important}#stockTable,#stockTable table,#stockTable thead,#stockTable tbody,#stockTable tr,#stockTable th,#stockTable td{content-visibility:visible!important;contain:none!important;contain-intrinsic-size:none!important}#lpStockConfirmedStatus{min-height:3em!important;margin:8px 0!important}#content .lp86-stock-card{height:auto!important;max-height:none!important;overflow:visible!important;overscroll-behavior:auto!important}#stockTable{touch-action:pan-y pinch-zoom!important;overscroll-behavior:auto!important}`;
  (document.head||document.documentElement).appendChild(style);
- let activeHost=null,activeAgency='',body=null,table=null,empty=null,lastQuery='',entries=new Map();
+ /* LP_V120_FAST_STOCK_SEARCH */
+ let activeHost=null,activeAgency='',body=null,table=null,empty=null,lastQuery='',entries=new Map(),fullRenders120=0,filters120=0;
  const text=v=>String(v??'');
  const normalize95=v=>text(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/\s+/g,' ');
  const matches95=(name,q)=>!q||(/^[a-z]$/.test(q)?name.startsWith(q):name.includes(q));
@@ -149557,12 +150897,14 @@ function install(){
   host.replaceChildren(table);
  }
  function render(q=''){
+  fullRenders120++;
   const host=document.getElementById('stockTable');if(!host)return;
   const a=text(typeof currentAgency==='undefined'?'':currentAgency),input=document.getElementById('stockSearch');
   // Background refreshes must use the text currently being typed, not an old query.
   const query=normalize95(input?input.value:q);
   if(activeHost!==host||activeAgency!==a||host.querySelector('table')!==table)create(host,a);
-  const rows=typeof productsHere==='function'?productsHere():[],seen=new Set();let visible=0;
+  const rows=typeof productsHere==='function'?productsHere():[],seen=new Set(),expiryDay109=window.lp109Expiry.today();let visible=0;
+ window.lp109Expiry.review(rows,expiryDay109);
   for(const p of rows){
    const key=text(p.id);seen.add(key);let e=entries.get(key);
    if(!e){
@@ -149584,7 +150926,8 @@ function install(){
     const cls='badge'+(Number(p.stock)<=0?' danger':'');if(e.badge.className!==cls)e.badge.className=cls;
     e.values95=values95;
    }
-   const hidden=!matches95(e.searchName,query);if(e.row.hidden!==hidden)e.row.hidden=hidden;if(!hidden)visible++;
+   window.lp109Expiry.lot(e.row,p,expiryDay109);
+   const hidden=!matches95(e.searchName,query);e.match120=!hidden;if(e.row.hidden!==hidden)e.row.hidden=hidden;if(!hidden)visible++;
   }
   for(const [id,e] of entries)if(!seen.has(id)){e.row.remove();entries.delete(id);}
   if(window.lpProductIdentity95)window.lpProductIdentity95.render(rows,entries,body,host);
@@ -149596,20 +150939,49 @@ function install(){
  let filterFrame=0,composing95=false;
  function filter95(input){
   if(!input?.isConnected||document.getElementById('stockSearch')!==input||typeof page==='undefined'||page!=='stock'||activeHost!==document.getElementById('stockTable')||activeAgency!==text(currentAgency))return;
-  // Reconcile live product values once per frame; unchanged rows do no DOM/price work.
-  render(input.value);
+  const query=normalize95(input.value);
+  if(query===lastQuery)return;
+  filters120++;
+  let visible=0;
+  for(const e of entries.values()){e.match120=matches95(e.searchName,query);if(e.match120)visible++;}
+  if(window.lpProductIdentity95?.filter120)window.lpProductIdentity95.filter120(entries,activeHost);
+  else for(const e of entries.values())if(e.row.hidden===e.match120)e.row.hidden=!e.match120;
+  if(empty.hidden!==(visible>0))empty.hidden=visible>0;
+  lastQuery=query;
+  // No review rebuild, no price formatting, no network, no focus change.
+
  }
  function schedule95(input){
   if(filterFrame)cancelAnimationFrame(filterFrame);
   const who=typeof currentUser==='undefined'?null:currentUser,ticket=typeof window.lp95CaptureView==='function'?window.lp95CaptureView():null;
   filterFrame=requestAnimationFrame(()=>{filterFrame=0;if(who===(typeof currentUser==='undefined'?null:currentUser)&&(ticket==null||typeof window.lp95ViewIsCurrent!=='function'||window.lp95ViewIsCurrent(ticket)))filter95(input);});
  }
- function input(e){if(e.target?.id!=='stockSearch'||composing95)return;e.stopImmediatePropagation();filter95(e.target);}
- function keyup(e){if(e.target?.id==='stockSearch'&&!composing95)filter95(e.target);}
+ // Keep native keyboard editing intact and apply the latest value once per frame.
+ let searchFrame = null;
+ let pendingSearch = null;
+ function queueStockSearch(field){
+  pendingSearch=field;
+  if(searchFrame!==null)return;
+  searchFrame=requestAnimationFrame(()=>{
+   searchFrame=null;
+   const field=pendingSearch;
+   pendingSearch=null;
+   if(!field.isConnected||document.getElementById('stockSearch')!==field||composing95)return;
+   filter95(field);
+  });
+ }
+ function input(e){
+  if(e.target?.id!=='stockSearch')return;
+  e.stopImmediatePropagation();
+  if(!e.isComposing&&!composing95)queueStockSearch(e.target);
+ }
+ function keyup(e){
+  if(e.target?.id==='stockSearch'&&!e.isComposing&&!composing95&&normalize95(e.target.value)!==lastQuery)queueStockSearch(e.target);
+ }
  window.addEventListener('input',input,true);window.addEventListener('keyup',keyup,true);
  window.addEventListener('compositionstart',e=>{if(e.target?.id==='stockSearch'){composing95=true;if(filterFrame)cancelAnimationFrame(filterFrame);filterFrame=0;}},true);
  window.addEventListener('compositionend',e=>{if(e.target?.id==='stockSearch'){composing95=false;schedule95(e.target);}},true);
- window.lpStockRenderV86={render,filter:filter95};
+ window.lpStockRenderV86={render,filter:filter95,metrics120:()=>({fullRenders:fullRenders120,filters:filters120})};
  if(document.getElementById('stockTable'))render();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
@@ -149823,6 +151195,9 @@ function keepReceipt(){return context()===receiptContext&&typeof page!=='undefin
 function showConfirmed(sale){receiptContext=context();if(typeof showReceipt==='function')showReceipt(sale);mount();}
 function errorMessage(error){
  const text=S(error.message);
+ if(isSaleConfirmationTimeout(error))return 'Le serveur tarde à confirmer. Vente conservée en attente.';
+ if(text.includes('LP114_LOCAL_'))return 'VENTE BLOQUÉE LOCALEMENT — lot périmé, à échéance ou suspendu : '+text.split(':').slice(1).join(':')+'. Panier conservé, aucune facture créée.';
+ if(text.includes('LP114_LOT_SUSPENDED'))return 'VENTE BLOQUÉE AU SERVEUR — lot suspendu. Ne rien délivrer. Attente conservée pour rapprochement ou annulation sécurisée.';
  if(text.includes('STOCK_INSUFFICIENT'))return 'Stock serveur insuffisant. Vente conservée en attente. Vérifiez le stock puis annulez cette attente avant de corriger le panier.';
  if(text.includes('GENERATION'))return 'Les données serveur ont été réinitialisées. Vente conservée pour contrôle DG ; elle ne sera pas envoyée sous une nouvelle génération.';
  if(text.includes('SALE_KEY_CONFLICT'))return 'Identifiant déjà utilisé avec un contenu différent. Vente conservée ; contrôle DG nécessaire.';
@@ -149840,7 +151215,7 @@ async function rpc(action,args,generation){
   const raw=window.__lpV80RawFetch||window.fetch.bind(window),headers={apikey:SUPABASE.key,Authorization:'Bearer '+token,'Content-Type':'application/json'};
   if(generation!=null)headers['x-lp-data-generation']=String(generation);
   const r=await raw(SUPABASE.url.replace(/\/$/,'')+'/rest/v1/rpc/lp_atomic_sale_v92',{method:'POST',headers,body:JSON.stringify({p_action:action,p_args:{...args,agency:args.agency||agency()}}),signal:abort.signal});
-  const data=await r.json();if(!r.ok)throw Error(data.message||'SERVER_'+r.status);return data;
+  const data=await r.json();if(!r.ok)throw Object.assign(Error(data.message||'SERVER_'+r.status),{code:data.code});return data;
  }finally{clearTimeout(timer);}
 }
 function generation(){const n=Number(localStorage.getItem('lp_data_generation_v39')||db?._lpDataGeneration);if(!Number.isSafeInteger(n)||n<1)throw Error('GENERATION_UNAVAILABLE');return n;}
@@ -149860,14 +151235,57 @@ function install(data,save=true){
   const credit=(db.receivables||[]).find(x=>S(x.id)==='A92-CREDIT-'+s.id);if(credit){credit.balance=0;credit.status='Annulé';}
  }
  if(save)persist();
+ if(typeof page!=='undefined'&&page==='sales'&&typeof drawProducts==='function'&&$('productGrid')){
+  drawProducts($('productSearch')?.value||'');
+ }
 }
+/* LP_V141_SALE_CONFIRMATION */
+function isSaleConfirmationTimeout(error) {
+ return error?.code === '57014' || error?.name === 'AbortError';
+}
+
+async function requestSaleConfirmation(record, interactive, who) {
+ const action = record.action || 'commit';
+ const args = {
+  agency:record.sale.agency, sale:record.sale,
+  generation:record.generation, reason:record.reason
+ };
+ try {
+  return await rpc(action,args,record.generation);
+ } catch (error) {
+  if (!interactive || action !== 'commit' || !isSaleConfirmationTimeout(error) ||
+      who !== context() || navigator.onLine === false) throw error;
+
+  status('Le serveur tarde à répondre. Vérification automatique de la même vente…');
+  mount();
+  await new Promise(resolve => setTimeout(resolve,1500));
+  if (who !== context() || navigator.onLine === false || document.hidden ||
+      !selected().some(r => S(r.sale.id) === S(record.sale.id) &&
+       r.generation === record.generation && (r.action || 'commit') === action)) throw error;
+  return rpc(action,args,record.generation);
+ }
+}
+
+function reconcileOpenedSale(result, requestedId) {
+ const sale = result.sale;
+ if (S(sale?.id) !== S(requestedId)) throw Error('REPLY_INVALID');
+ // install verifies the agency and generation and persists the receipt first.
+ install(result);
+ const matches = r => own(r) && r.generation === result.generation && S(r.sale.id) === S(sale.id);
+ const pending = outbox();
+ if (!pending.some(matches)) return;
+ saveRows(pending.filter(r => !matches(r)));
+ status('Facture '+sale.invoice+' récupérée. Vente en attente rapprochée.');
+ painted = '';
+}
+
 async function send(record,show=false){
  const id=S(record.sale.id);if(flights.has(id))return flights.get(id);
  const who=context();if(!own(record))return false;
  const task=(async()=>{
   status('Confirmation commune de la facture et du stock…');
   try{
-   const result=await rpc(record.action||'commit',{agency:record.sale.agency,sale:record.sale,generation:record.generation,reason:record.reason},record.generation);
+   const result=await requestSaleConfirmation(record,show,who);
    // Preserve the outbox if the reply belongs to an account/page switched meanwhile.
    if(who!==context())return false;
    if(result.abandoned===true&&S(result.sale?.id)===id){saveRows(outbox().filter(r=>S(r.sale.id)!==id||r.sale.agency!==record.sale.agency));status('Cette attente a été annulée au serveur. Aucun nouveau stock retiré.');mount();return true;}
@@ -149878,12 +151296,46 @@ async function send(record,show=false){
   }catch(error){if(who===context()){status(errorMessage(error));mount();}return false;}
  })();flights.set(id,task);try{return await task;}finally{if(flights.get(id)===task)flights.delete(id);mount();}
 }
+function mountPendingNextToCheckout(){
+ const checkoutButton=$('checkout');
+ const existing=$('lpPendingCheckout134');
+ const pending=checkoutButton&&actor()&&typeof page!=='undefined'&&page==='sales'?selected()[0]:null;
+ if(!pending){existing?.remove();return;}
+ const id=S(pending.sale.id);
+ const label='Vente en attente — '+money(pending.sale.total)+' '+(pending.sale.currency==='USD'?'USD':'FC')+
+   ' · '+S(pending.sale.date)+' '+S(pending.sale.time);
+ const panel=existing||document.createElement('div');
+ if(!existing){
+  panel.id='lpPendingCheckout134';
+  panel.className='field';
+  const info=document.createElement('p');
+  const retry=document.createElement('button');
+  retry.type='button';
+  retry.className='secondary';
+  retry.dataset.lp92Action='retry';
+  retry.textContent='Réessayer / vérifier la vente en attente';
+  retry.style.minHeight='44px';
+  const message=document.createElement('p');
+  message.setAttribute('role','status');
+  panel.append(info,retry,message);
+ }
+ if(panel.nextElementSibling!==checkoutButton)checkoutButton.before(panel);
+ const [info,retry,message]=panel.children;
+ if(info.textContent!==label)info.textContent=label;
+ retry.dataset.sale=id;
+ retry.disabled=flights.has(id);
+ if(message.textContent!==lastMessage)message.textContent=lastMessage;
+}
 async function doCheckout(){
  if(!actor()||typeof cart==='undefined'||!cart.length)return say('Ajoutez des produits.');
- const pending=selected();if(pending.length){say('Une vente est déjà en attente pour ce compte et cette agence. Terminez sa transmission ou annulez son attente avant une nouvelle validation.');return;}
+ if(selected().length){
+  say('Une vente est déjà en attente pour ce compte et cette agence. Réessayez ou vérifiez la vente affichée près du panier.');
+  mountPendingNextToCheckout();
+  return;
+ }
  const who=context(),snapshot=JSON.stringify(cart),items=cart.map(c=>{
   const p=(db.products||[]).find(p=>S(p.id)===S(c.id)&&N(p.agency)===N(agency()));
-  if(!p)throw Error('PRODUCT_MISSING');const qty=Number(c.qty),price=Math.round(Number(typeof salePrice==='function'?salePrice(p):p.price)*100)/100;
+  if(!p)throw Error('PRODUCT_MISSING');const guard114=window.lp114LocalCheck(p,N(agency()),generation());if(guard114)throw Error('LP114_LOCAL_'+guard114+':'+S(p.name));const qty=Number(c.qty),price=Math.round(Number(typeof salePrice==='function'?salePrice(p):p.price)*100)/100;
   if(!Number.isSafeInteger(qty)||qty<1||!Number.isFinite(price)||price<0)throw Error('ITEM_INVALID');
   return {id:p.id,name:p.name,lot:p.lot||'',qty,price};
  });
@@ -149968,13 +151420,13 @@ async function click(button){
  try{
   if(action==='retry'){const r=selected().find(r=>S(r.sale.id)===button.dataset.sale);if(r)await send(r,true);}
   else if(action==='refresh')await syncConfirmed();else if(action==='more')await syncConfirmed(false);
-  else if(action==='open'){const result=await rpc('get',{sale_id:button.dataset.sale});if(who!==context())return;install(result);if(typeof page!=='undefined'&&page==='sales')showConfirmed(result.sale);mount();}
+  else if(action==='open'){const result=await rpc('get',{sale_id:button.dataset.sale});if(who!==context())return;reconcileOpenedSale(result,button.dataset.sale);if(typeof page!=='undefined'&&page==='sales')showConfirmed(result.sale);mount();}
   else if(action==='export')await exportCandidate(button.dataset.sale);
   else if(action==='import'&&dg())$('lp92ImportCandidate')?.click();
   else if(action==='orphans'&&dg()){const data=await rpc('orphans',{});if(who!==context())return;orphanRows=data.rows||[];const host=$('lp92Orphans');if(host)host.innerHTML=orphanRows.map((r,i)=>'<p>'+E(r.invoice)+' • '+r.items.length+' article(s) déjà déduit(s) <button type="button" data-lp92-action="prepareRecovery" data-index="'+i+'">Examiner</button></p>').join('')||'<p>Aucun mouvement de vente sans document trouvé sur les 90 derniers jours.</p>';}
   else if(action==='prepareRecovery')recoveryForm(orphanRows[Number(button.dataset.index)]);
   else if(action==='addRecoveryLine')addRecoveryLine();else if(action==='recover')await recover();
-  else if(action==='abandon'){const r=selected().find(r=>S(r.sale.id)===button.dataset.sale);if(r&&r.action!=='recover'){
+  else if(action==='abandon'){const r=selected().find(r=>S(r.sale.id)===button.dataset.sale);if(r&&r.action!=='recover'&&!flights.has(S(r.sale.id))){
    if(!confirm('Vérifier au serveur puis annuler cette attente uniquement si aucune vente n’a été confirmée ?'))return;
    const result=await rpc('abandon',{sale:r.sale,generation:r.generation},r.generation);if(who!==context())return;
    if(result.abandoned===true){saveRows(outbox().filter(x=>S(x.sale.id)!==S(r.sale.id)||x.sale.agency!==r.sale.agency));say('Attente annulée au serveur. Aucun stock retiré. Vous pouvez corriger le panier.');}
@@ -149983,8 +151435,12 @@ async function click(button){
  }catch(e){if(who===context())say(errorMessage(e));}finally{button.disabled=false;mount();}
 }
 function mount(){
- if(!actor()||typeof page==='undefined'||page!=='sales'){card?.remove();card=null;return;}
+ if(!actor()||typeof page==='undefined'||page!=='sales'){
+  $('lpPendingCheckout134')?.remove();
+  card?.remove();card=null;return;
+ }
  const host=$('content'),who=context();if(!host)return;
+ try{mountPendingNextToCheckout();}catch{$('lpPendingCheckout134')?.remove();}
  if(!card?.isConnected||cardContext!==who){card?.remove();card=document.createElement('section');card.id='lpAtomic92';card.className='card';cardContext=who;painted='';orphanRows=[];recoveryDraft=null;
   card.innerHTML='<h2>Factures et stock sécurisés</h2><p>Une facture est confirmée lorsque la vente et le stock sont enregistrés ensemble au serveur. Hors ligne, elle reste en attente et n’est pas une facture validée.</p><p id="lp92Status" role="status" aria-live="polite"></p><div id="lp92Pending"></div><button type="button" data-lp92-action="refresh">Actualiser les factures V92</button><div id="lp92Confirmed"></div><button type="button" id="lp92More" data-lp92-action="more" hidden>20 suivantes</button><details><summary>Documents locaux conservés avant mise à jour</summary><div id="lp92Candidates"></div></details>'+(dg()?'<details><summary>Rapprochement DG : stock sorti, facture manquante</summary><button type="button" data-lp92-action="import">Importer le document local envoyé par l’agent</button><input type="file" id="lp92ImportCandidate" accept=".json,application/json" hidden><button type="button" data-lp92-action="orphans">Rechercher les mouvements sans facture</button><div id="lp92Orphans"></div><div id="lp92Recovery"></div></details>':'');host.prepend(card);
   const importer=$('lp92ImportCandidate');if(importer)importer.onchange=async()=>{
@@ -150213,7 +151669,8 @@ if(typeof transfers==='function'){transfers=own(transfers,['transfers']);window.
 if(typeof clients==='function'){clients=own(clients,['clients']);window.clients=clients;}
 if(typeof expenses==='function'){expenses=own(expenses,['expenses']);window.expenses=expenses;}
 if(typeof treasury==='function'){treasury=own(treasury,['treasury']);window.treasury=treasury;}
-if(typeof accounting==='function'){accounting=own(accounting,['accounting']);window.accounting=accounting;}
+/* LP_V118_FIX1_ACCOUNTING_RENDER */
+if(typeof accounting==='function'){const ownedAccounting118=own(accounting,['accounting']);accounting=function(){try{return ownedAccounting118.apply(this,arguments);}finally{if(typeof window.lp118MountAccounting==='function')window.lp118MountAccounting();if(typeof window.lp118EnsureAccounting==='function')window.lp118EnsureAccounting();}};window.accounting=accounting;}
 if(typeof receivables==='function'){receivables=own(receivables,['receivables']);window.receivables=receivables;}
 if(typeof payroll==='function'){payroll=own(payroll,['payroll']);window.payroll=payroll;}
 if(typeof reports==='function'){reports=own(reports,['reports']);window.reports=reports;}
@@ -150358,30 +151815,43 @@ function receive(products,line,a,newid){
  if(line.wholesalePrice!==undefined&&Number.isFinite(Number(line.wholesalePrice)))found.wholesalePrice=Number(line.wholesalePrice);
  return found;
 }
-let active=null,scope='',headers=new Map(),expanded=new Set();
+let active=null,scope='',headers=new Map(),expanded=new Set(),members120=new Map();
 const fmt=v=>Number(v||0).toLocaleString('fr-FR')+' FC';
 function render(rows,entries,body,host){
  const s=JSON.stringify([typeof currentUser==='undefined'?'':currentUser?.username,typeof currentAgency==='undefined'?'':currentAgency]);
  if(active!==host||scope!==s){active=host;scope=s;headers=new Map();expanded=new Set();}
+ members120=new Map();
  const groups=new Map();for(const p of rows){if(!name(p.name))continue;const k=key(p);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(p);}
- const keep=new Set();
+ const keep=new Set(),expiryDay109=window.lp109Expiry.today();
  for(const [k,ps] of groups){
   if(ps.length<2)continue;keep.add(k);
   const es=ps.map(p=>entries.get(text(p.id))).filter(Boolean);if(!es.length)continue;
   const matched=es.some(e=>!e.row.hidden);let g=headers.get(k);
   if(!g){const row=document.createElement('tr');row.dataset.lpProductGroup=k;const cells=Array.from({length:7},()=>document.createElement('td'));cells.forEach(c=>row.append(c));const b=document.createElement('button');b.type='button';b.className='secondary';b.style.cssText='white-space:normal;display:block;margin-top:6px;min-height:44px';b.onclick=()=>{expanded.has(k)?expanded.delete(k):expanded.add(k);if(typeof drawStock==='function')drawStock(document.getElementById('stockSearch')?.value||'');};const title=document.createElement('strong');title.style.setProperty('color','#000000','important');cells[0].append(title,b);g={row,cells,b,title};headers.set(k,g);}
-  body.insertBefore(g.row,es[0].row);g.row.hidden=!matched;
+  members120.set(k,es);if(g.row.nextSibling!==es[0].row)body.insertBefore(g.row,es[0].row);if(g.row.hidden===matched)g.row.hidden=!matched;
   const sum=ps.reduce((v,p)=>v+Number(p.stock||0),0),retail=[...new Set(ps.map(p=>Number(p.retailPrice??p.price??0)))],wholesale=[...new Set(ps.map(p=>Number(p.wholesalePrice??p.cost??0)))];
   const values=[ps[0].name,ps.length+' lots',retail.length===1?fmt(retail[0]):'Détail selon lot',sum,'—','Voir les lots'];
   values[2]+=' / '+(wholesale.length===1?fmt(wholesale[0]):'Gros selon lot');
   values.forEach((v,i)=>{const cell=i===0?g.title:g.cells[i];if(cell.textContent!==text(v))cell.textContent=text(v);});
+  window.lp109Expiry.group(g.row,ps,expiryDay109);
   const label=expanded.has(k)?'Masquer lots':'Voir lots ('+ps.length+')';if(g.b.textContent!==label)g.b.textContent=label;g.b.setAttribute('aria-expanded',String(expanded.has(k)));
   for(const e of es)e.row.hidden=!matched||!expanded.has(k)||e.row.hidden;
  }
  for(const [k,g] of headers)if(!keep.has(k)){g.row.remove();headers.delete(k);expanded.delete(k);}
  const title=host.closest('.card')?.querySelector('h2,h3');if(title){const intro=title.nextElementSibling;if(intro?.tagName==='P'&&intro.textContent.includes('Chaque lot'))intro.textContent='Une ligne par produit affiche le stock total. Ouvrez les lots pour voir les péremptions, les prix et modifier la référence exacte.';}
 }
-window.lpProductIdentity95={name,key,receive,render};
+function filter120(entries,host){
+ if(active!==host){for(const e of entries.values())if(e.row.hidden===e.match120)e.row.hidden=!e.match120;return;}
+ const grouped=new Set();
+ for(const [k,es] of members120){
+  const g=headers.get(k);if(!g)continue;
+  const matched=es.some(e=>e.match120);
+  if(g.row.hidden===matched)g.row.hidden=!matched;
+  for(const e of es){grouped.add(e);const hidden=!e.match120||!expanded.has(k);if(e.row.hidden!==hidden)e.row.hidden=hidden;}
+ }
+ for(const e of entries.values())if(!grouped.has(e)&&e.row.hidden===e.match120)e.row.hidden=!e.match120;
+}
+window.lpProductIdentity95={name,key,receive,render,filter120};
 })();
 
 /* LP_V95_FIX8_RECEIPT_ONCE */
@@ -150397,3 +151867,190 @@ window.lpReceivePurchaseLine95=async function(product,batch,index){
  Object.assign(product,confirmed);return confirmed.stock;
  }finally{clearTimeout(timer);}
 };
+
+/* LP_V138_DG_MONTHLY */
+(function(){
+'use strict';
+const person = () => typeof currentUser === 'undefined' ? null : currentUser;
+const isDg = () => String(person()?.role || '').trim().toLowerCase() === 'dg';
+let mountedFor = null;
+const localMonth = new Intl.DateTimeFormat('sv-SE',{
+ timeZone:'Africa/Lubumbashi',year:'numeric',month:'2-digit'
+});
+const periodNow = () => localMonth.format(new Date());
+function el(tag, text) {
+ const item = document.createElement(tag);
+ if (text != null) item.textContent = text;
+ return item;
+}
+function field(host, name, type, value) {
+ const label = el('label',name), input = el('input');
+ input.type = type;
+ input.value = value ?? '';
+ if (type === 'number') {input.step = '0.01'; input.min = '0';}
+ label.append(input);
+ host.append(label);
+ return input;
+}
+function button(host, label, fn) {
+ const item = el('button',label);
+ item.type = 'button';
+ item.className = 'secondary';
+ item.onclick = fn;
+ host.append(item);
+ return item;
+}
+function mount() {
+ const host = document.getElementById('content');
+ const installed = document.getElementById('lpDgMonthly138');
+ const losses = document.getElementById('lp118AccountingLosses');
+ if (!isDg() || typeof page === 'undefined' || page !== 'accounting' || !host ||
+     losses?.parentNode !== host || document.documentElement.getAttribute('data-lp-ui-view') === 'menu') {
+  installed?.remove();
+  return;
+ }
+ if (installed && mountedFor === person()) return;
+ installed?.remove();
+ mountedFor = person();
+ const owner = person(), box = el('details');
+ box.id = 'lpDgMonthly138';
+ box.className = 'card';
+ box.append(el('summary','Pilotage mensuel DG'));
+ const form = el('div');
+ const month = field(form,'Mois','month',periodNow());
+ const label = el('label','Agence'), agency = el('select');
+ for (const [id,name] of [['all','Toutes les agences'],['centre','Centre'],['kamina','Kamina']]) {
+  const option = el('option',name);
+  option.value = id;
+  agency.append(option);
+ }
+ label.append(agency);
+ form.append(label);
+ const errors = el('p'), results = el('div');
+ errors.setAttribute('role','status');
+ let request = null, lastRead = '';
+ const live = () => box.isConnected && box.open && person() === owner && isDg() && page === 'accounting' &&
+  document.documentElement.getAttribute('data-lp-ui-view') !== 'menu';
+ const key = () => month.value + '|' + agency.value;
+ const cancel = () => {request?.abort(); request = null;};
+ async function rpc(name, args, signal) {
+  if (navigator.onLine === false) throw Error('Connexion requise');
+  const token = await window.lpGetSessionTokenV16();
+  if (!live() || !token || signal.aborted) throw Error('Session non confirmée');
+  const fetchRaw = window.__lpV80RawFetch || window.fetch.bind(window);
+  const response = await fetchRaw(SUPABASE.url.replace(/\/$/,'')+'/rest/v1/rpc/'+name,{
+   method:'POST',headers:{apikey:SUPABASE.key,Authorization:'Bearer '+token,'Content-Type':'application/json'},
+   body:JSON.stringify(args),signal,cache:'no-store'
+  });
+  if (!response.ok) throw Error('Opération serveur non confirmée');
+  return response.json();
+ }
+ async function load(budget = null, salary = null) {
+  if (request || !live() || !/^\d{4}-\d{2}$/.test(month.value)) return;
+  const current = new AbortController(), scope = key();
+  request = current;
+  month.disabled = agency.disabled = true;
+  errors.textContent = 'Lecture du serveur…';
+  const args = {p_period:month.value+'-01',p_agency:agency.value};
+  try {
+   if (salary) {
+    await rpc('lp_dg_salary_v138',{...args,...salary},current.signal);
+    errors.textContent = 'Rémunération enregistrée. Lecture du bilan…';
+   }
+   const data = await rpc('lp_dg_monthly_v138',{...args,p_budget:budget},current.signal);
+   if (!live() || scope !== key() || current.signal.aborted) return;
+   if (!Array.isArray(data.rows) || data.rows.length !== 2) throw Error('Bilan incomplet');
+   lastRead = scope;
+   results.replaceChildren();
+   for (const row of data.rows) render(row,data.unclassified);
+   errors.textContent = budget ? 'Objectif enregistré.' : salary ? 'Rémunération enregistrée.' : '';
+  } catch(e) {
+   if (live() && !current.signal.aborted) errors.textContent = e.message + '. Actualisez avant de réessayer.';
+  } finally {
+   if (request === current) {
+    request = null;
+    month.disabled = agency.disabled = false;
+   }
+  }
+ }
+ function render(r, unclassified) {
+  const card = el('section');
+  const money = amount => new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(+amount) +
+   (r.currency === 'CDF' ? ' FC' : ' USD');
+  const line = (title, value) => card.append(el('p',title+' · '+value));
+  card.append(el('h3',r.currency === 'CDF' ? 'Franc congolais' : 'Dollar américain'));
+  line('Ventes nettes',money(r.sales));
+  line('Ventes nettes du mois précédent',money(r.previous_sales));
+  line('Encaissements à la vente, avant remboursements',money(r.received));
+  line('Crédit à la facturation',money(r.sale_credit));
+  line('Dépenses enregistrées',money(r.expenses));
+  line('Pertes de stock confirmées',money(r.losses));
+  line('Rémunérations enregistrées',money(r.payroll_due));
+  if (r.dg_due != null) {
+   line('Rémunération DG',money(r.dg_due)+' due · '+money(r.dg_paid)+' versée · '+money(r.dg_due-r.dg_paid)+' restante');
+  } else if (agency.value !== 'all' && month.value >= periodNow()) {
+   const salary = field(card,'Rémunération DG de base','number','');
+   button(card,'Valider la rémunération DG',() => {
+    if (salary.reportValidity() && +salary.value>0 && confirm('Valider votre rémunération pour ce mois et cette agence ?'))
+     void load(null,{p_currency:r.currency,p_base:salary.value});
+   });
+  }
+  const margin = r.sales-r.cost;
+  if (r.incomplete || unclassified) {
+   line('Marge et résultat','À compléter · coûts, retours ou données à vérifier');
+  } else {
+   line('Marge brute',money(margin)+(r.sales>0?' · '+(100*margin/r.sales).toFixed(1)+' %':''));
+   if (r.min_margin != null) line('Marge minimale',r.min_margin+' %');
+   line('Résultat de gestion estimé',r.payroll_overlap ? 'À rapprocher avec les dépenses de personnel' :
+    money(margin-r.expenses-r.payroll_due-r.losses));
+  }
+  if (r.expense_limit != null) line('Plafond de dépenses',money(r.expense_limit));
+  if (r.sales_target != null) {
+   line('Objectif validé',money(r.sales_target) + (r.sales_target>0 ?
+    ' · '+Math.round(100*r.sales/r.sales_target)+' % réalisé' : ''));
+   if (month.value === periodNow() && r.sales_target>r.sales) {
+    const remaining = field(card,'Jours d’ouverture restants','number','');
+    remaining.min='1';remaining.max='31';remaining.step='1';
+    const pace = el('p');
+    remaining.oninput = () => {
+     pace.textContent = remaining.value && remaining.validity.valid ?
+      'Ventes à réaliser par jour · '+money((r.sales_target-r.sales)/+remaining.value) : '';
+    };
+    card.append(pace);
+   }
+  }
+  if (month.value >= periodNow()) {
+   const budget = el('details');
+   budget.append(el('summary','Objectif du mois sélectionné'));
+   const target = field(budget,'Objectif de ventes','number',r.sales_target);
+   const limit = field(budget,'Plafond de dépenses','number',r.expense_limit);
+   const minimum = field(budget,'Marge minimale (%)','number',r.min_margin);
+   minimum.max = '100';
+   const growth = field(budget,'Progression souhaitée (%)','number','0');
+   const before = field(budget,'Jours ouverts le mois précédent','number','');
+   const after = field(budget,'Jours ouverts ce mois','number','');
+   for (const days of [before,after]) {days.min='1'; days.max='31'; days.step='1';}
+   if (!r.previous_incomplete && !unclassified && r.previous_sales>0) button(budget,'Proposer depuis le mois précédent',() => {
+    if (before.value && after.value && [before,after,growth].every(i=>i.reportValidity())) {
+     target.value = (r.previous_sales / +before.value * +after.value * (1 + +growth.value/100)).toFixed(2);
+    }
+   });
+   button(budget,'Valider le budget',() => {
+    if ([target,limit,minimum].every(i=>i.value!=='' && i.reportValidity()))
+     void load({currency:r.currency,sales_target:target.value,expense_limit:limit.value,min_margin:minimum.value});
+   });
+   card.append(budget);
+  }
+  results.append(card);
+ }
+ button(form,'Actualiser le bilan',() => void load());
+ for (const input of [agency,month]) input.onchange = () => {results.replaceChildren(); void load();};
+ box.append(form,errors,results);
+ box.ontoggle = () => {
+  if (box.open && lastRead !== key()) void load();
+  if (!box.open && request) {cancel(); month.disabled = agency.disabled = false;}
+ };
+ losses.before(box);
+}
+window.lp138MountAccounting = mount;
+})();
