@@ -44,8 +44,9 @@
 /* LP_WEB_WINDOWS_STOCK_CONFIRMED_V79_1
  * Platform adapter: isolated product RPCs; never restamp or send old business snapshots.
  */
-(function(){
+function installLegacyStockAdapter(){
  'use strict';
+ if (window.lpStockConfirmedV79?.formState120) return;
  const rawFetch=window.fetch.bind(window),s=v=>String(v??'').trim(),n=v=>s(v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');
  const fields=['name','barcode','ean','lot','price','retailPrice','wholesalePrice','cost','min','expiry'];
  let draft=null,busy=false,reading=null,lastRead=0,lastAgency='',lastActor='';
@@ -172,7 +173,14 @@
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
  window.lpStockConfirmedV79={read,saveProduct,duplicate,installRows,boot,open};
-})();
+}
+
+if (document.readyState === 'loading') {
+ document.addEventListener('DOMContentLoaded', installLegacyStockAdapter, {once:true});
+} else {
+ installLegacyStockAdapter();
+}
+
 
 
 /* LP_WEB_WINDOWS_PURCHASES_ADAPTER_FIX6 : atomic purchase RPC, persisted retry identity. */
